@@ -27,6 +27,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::mpsc;
 
+/// A request's size at most: axum's 2 MB default is about 350,000 tokens of text.
+const MAX_BODY: usize = 32 << 20;
+
 #[derive(Clone, Debug)]
 pub struct ServerConfig {
     pub model_name: String,
@@ -35,6 +38,9 @@ pub struct ServerConfig {
     pub max_tokens_cap: u32,
     /// The template's reasoning effort when the request names none: "max" (its default), "high" or "low".
     pub default_effort: String,
+    /// (effort, N): the effort instead when the request names none and allows at most N tokens; thinking at "max" would
+    /// use them up before the answer (Claude Code's auto-mode checks are such requests).
+    pub short_effort: Option<(String, u32)>,
     /// The template's clear_thinking when the request does not set it (the template's default: false).
     pub clear_thinking: bool,
     pub default_temperature: f32,
@@ -107,6 +113,7 @@ pub fn router(app: Arc<App>) -> Router {
         .route("/health", get(health))
         .route("/v1/models", get(models))
         .route("/v1/chat/completions", post(chat).options(preflight))
+        .layer(axum::extract::DefaultBodyLimit::max(MAX_BODY))
         .layer(axum::middleware::map_response(cors))
         .with_state(app)
 }
@@ -276,9 +283,14 @@ fn tool_payload(t: &Value) -> Result<Value, String> {
     })
 }
 
+/// What the model reads in place of an image, a video or a sound.
+const MEDIA_NOTE: &str = "[An image or other media file was here. It was removed: this server handles text only, so you cannot see it. \
+Do not guess what it shows and do not open it again; say that you cannot view it, and check the result in another way.]";
+
 /// Messages for the template: OpenAI fields only, developer → system, `reasoning` → `reasoning_content`,
 /// tool-call arguments as mappings (an OpenAI client sends them as JSON text). Content parts go as
-/// they are; media parts are refused, because this engine runs the language model only. A missing or null
+/// they are; a media part becomes a note that it was left out (`MEDIA_NOTE`), because this engine runs the language model only
+/// and an agent's screenshot would otherwise fail every later request of its session. A missing or null
 /// `content` goes to the template as "", which renders the same.
 fn convert_messages(msgs: &[Value]) -> Result<Vec<Value>, String> {
     let mut out = Vec::with_capacity(msgs.len());
@@ -290,16 +302,19 @@ fn convert_messages(msgs: &[Value]) -> Result<Vec<Value>, String> {
             r @ ("system" | "user" | "assistant" | "tool") => r,
             r => return Err(format!("messages[{i}]: unsupported role {r:?}")),
         };
+        let mut content = o.get("content").filter(|v| !v.is_null()).cloned();
         if let Some(Value::Array(parts)) = o.get("content") {
+            let media = |p: &Value| p.get("type").and_then(Value::as_str).map_or(false, |t| crate::encoding::MEDIA.contains(&t));
             let text = |p: &Value| p.is_string() || p.get("type").and_then(Value::as_str) == Some("text");
-            if let Some(p) = parts.iter().find(|p| o.get("role") != Some(&json!("tool")) && !text(p)) {
+            if let Some(p) = parts.iter().find(|p| o.get("role") != Some(&json!("tool")) && !text(p) && !media(p)) {
                 let t = p.get("type").and_then(Value::as_str).unwrap_or("unknown");
                 return Err(format!("messages[{i}]: {t} content is not supported: this server takes text only"));
             }
+            content = Some(Value::Array(parts.iter().map(|p| if media(p) { json!({"type": "text", "text": MEDIA_NOTE}) } else { p.clone() }).collect()));
         }
         let mut n = Map::new();
         n.insert("role".into(), json!(role));
-        n.insert("content".into(), o.get("content").filter(|v| !v.is_null()).cloned().unwrap_or_else(|| json!("")));
+        n.insert("content".into(), content.unwrap_or_else(|| json!("")));
         for k in ["tool_call_id", "reasoning_content"] {
             if let Some(v) = o.get(k) {
                 if !v.is_null() {
@@ -364,6 +379,14 @@ pub fn prepare(cfg: &ServerConfig, req: &Value) -> Result<Prepared, String> {
     };
     let tools_v = Value::Array(tools.clone());
 
+    let max_tokens = match r.get("max_completion_tokens").filter(|v| !v.is_null()).or(r.get("max_tokens").filter(|v| !v.is_null())) {
+        None => cfg.max_tokens_cap,
+        Some(v) => match num_i64(v) {
+            Some(n) if n >= 1 => (n as u64).min(cfg.max_tokens_cap as u64) as u32,
+            _ => return Err("max_tokens must be a positive integer".into()),
+        },
+    };
+
     // reasoning effort and clear_thinking: chat_template_kwargs as they are, else OpenAI's fields
     let ctk = r.get("chat_template_kwargs").and_then(Value::as_object);
     let reasoning = r.get("reasoning").and_then(Value::as_object);
@@ -371,7 +394,11 @@ pub fn prepare(cfg: &ServerConfig, req: &Value) -> Result<Prepared, String> {
         Some(v) => v.clone(),
         None => {
             let openai = r.get("reasoning_effort").filter(|v| !v.is_null()).or_else(|| reasoning.and_then(|x| x.get("effort")));
-            json!(effort_name(openai).unwrap_or(cfg.default_effort.as_str()))
+            let default = match &cfg.short_effort {
+                Some((e, n)) if max_tokens <= *n => e.as_str(),
+                _ => cfg.default_effort.as_str(),
+            };
+            json!(effort_name(openai).unwrap_or(default))
         }
     };
     let clear = json!(cfg.clear_thinking);
@@ -385,13 +412,6 @@ pub fn prepare(cfg: &ServerConfig, req: &Value) -> Result<Prepared, String> {
     let prompt = render(&messages, &o).map_err(|e| format!("cannot render messages: {e}"))?;
 
     // sampling and limits
-    let max_tokens = match r.get("max_completion_tokens").filter(|v| !v.is_null()).or(r.get("max_tokens").filter(|v| !v.is_null())) {
-        None => cfg.max_tokens_cap,
-        Some(v) => match num_i64(v) {
-            Some(n) if n >= 1 => (n as u64).min(cfg.max_tokens_cap as u64) as u32,
-            _ => return Err("max_tokens must be a positive integer".into()),
-        },
-    };
     let fnum = |k: &str| r.get(k).filter(|v| !v.is_null()).map(|v| num_f64(v).ok_or(format!("{k} must be a number"))).transpose();
     let mut temperature = fnum("temperature")?.map_or(cfg.default_temperature, |t| t as f32);
     let mut top_p = fnum("top_p")?.map_or(cfg.default_top_p, |t| t as f32);
@@ -898,6 +918,7 @@ mod tests {
             api_key: None,
             max_tokens_cap: 32768,
             default_effort: "max".into(),
+            short_effort: None,
             clear_thinking: false,
             default_temperature: 1.0,
             default_top_p: 0.95,
@@ -951,6 +972,20 @@ mod tests {
         assert!(prepare(&cfg(), &bad).is_err());
     }
 
+    #[test]
+    fn short_answers_effort() {
+        let c = ServerConfig { short_effort: Some(("low".into(), 8192)), ..cfg() };
+        let effort = |r: Value| {
+            let p = prepare(&c, &r).unwrap().prompt;
+            p["[gMASK]<sop><|system|>Reasoning Effort: ".len()..].split('<').next().unwrap().to_string()
+        };
+        let m = json!([{"role": "user", "content": "hi"}]);
+        assert_eq!(effort(json!({"messages": m, "max_tokens": 2112})), "Low");
+        assert_eq!(effort(json!({"messages": m, "max_tokens": 8193})), "Max");
+        assert_eq!(effort(json!({"messages": m})), "Max");
+        assert_eq!(effort(json!({"messages": m, "max_tokens": 2112, "reasoning_effort": "high"})), "High");
+    }
+
     /// null, missing and "" contents give the same prompt.
     #[test]
     fn null_content_is_empty() {
@@ -977,8 +1012,17 @@ mod tests {
     }
 
     #[test]
-    fn images_are_refused() {
-        let req = json!({"messages": [{"role": "user", "content": [{"type": "text", "text": "see"}, {"type": "image_url", "image_url": {"url": "x"}}]}]});
+    fn images_become_a_note() {
+        let part = json!({"type": "image_url", "image_url": {"url": "data:image/png;base64,QUJD"}});
+        for role in ["user", "tool"] {
+            let m = json!({"role": role, "tool_call_id": "c1", "content": [{"type": "text", "text": "see"}, part.clone()]});
+            let n = convert_messages(&[m]).unwrap();
+            assert_eq!(n[0]["content"], json!([{"type": "text", "text": "see"}, {"type": "text", "text": MEDIA_NOTE}]));
+            let s = render(&n, &RenderOptions::default()).unwrap();
+            assert!(s.contains(MEDIA_NOTE) && !s.contains("<|image|>") && !s.contains("QUJD"));
+        }
+        // a part nobody knows is still an error
+        let req = json!({"messages": [{"role": "user", "content": [{"type": "hologram"}]}]});
         assert!(prepare(&cfg(), &req).is_err());
     }
 }

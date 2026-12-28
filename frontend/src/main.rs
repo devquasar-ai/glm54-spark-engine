@@ -16,6 +16,8 @@ fn usage() -> ! {
       --max-tokens N            default and cap for max_tokens: 32768
       --effort E                the template's reasoning effort when a request names none: max
                                 (the template's default), high or low
+      --short-effort E          that effort instead when the request allows at most --short-tokens
+                                (8192) tokens: off
       --clear-thinking          clear_thinking when a request does not set it (the template's
                                 default is false: past reasoning is kept, so turns render append-only)
       --temperature T --top-p P sampling defaults: 1.0 and 0.95 (the model card's settings)
@@ -107,6 +109,13 @@ fn serve(args: &[String]) {
             }
             e
         },
+        short_effort: opt(args, "--short-effort").map(|e| {
+            if !["max", "high", "low"].contains(&e.as_str()) {
+                eprintln!("bad value for --short-effort: {e} (max, high or low)");
+                std::process::exit(2);
+            }
+            (e, parse_opt(args, "--short-tokens", 8192u32))
+        }),
         clear_thinking: args.iter().any(|a| a == "--clear-thinking"),
         default_temperature: parse_opt(args, "--temperature", 1.0f32),
         default_top_p: parse_opt(args, "--top-p", 0.95f32),

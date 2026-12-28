@@ -120,7 +120,7 @@ struct Args {
   bool spec = true;
   int spec_drafts = 2, spec_force = 0;
   bool spec_oracle = false;
-  float spec_c1 = 48.4f, spec_drow = 18.f;
+  float spec_c1 = 50.f, spec_drow = 16.f;
 };
 
 // What a kept session's caches depend on: this binary's bytes, the weights (path, size, time), the synthetic
@@ -186,6 +186,7 @@ int main(int argc, char** argv) {
     else if (s == "--no-spec") a.spec = false;
     else if (s == "--spec-drafts") a.spec_drafts = std::stoi(val());
     else if (s == "--spec-force") a.spec_force = std::stoi(val());
+    else if (s == "--no-lookup") g_spec.lookup = false;
     else if (s == "--spec-oracle") a.spec_oracle = true;
     else if (s == "--spec-cost") {
       const std::string v = val();

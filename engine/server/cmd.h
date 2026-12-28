@@ -100,6 +100,10 @@ struct BatchEntry {
   // (about one in four changed), so verify steps accept drafts whatever the MTP's quality
   int32_t n_oracle = 0;
   int32_t oracle[kMaxOracle] = {};
+  // looked-up drafts: the session's text is what the ranks have of it up to look_keep and look_n tokens of the payload after
+  // the entries (its last one is `token`)
+  uint64_t look_id = 0;
+  int32_t look_keep = 0, look_n = 0;
 };
 struct BatchEnd {
   int sampled = 0;  // tokens sampled: tok_1 .. tok_sampled
@@ -110,6 +114,7 @@ struct BatchEnd {
   int32_t draft[model::kMaxDrafts] = {};
   model::SpecGate gate;
   long steps = 0, verified = 0, accepted = 0;  // spec_loop: verify steps the entry was in, drafts fed, accepted
+  long looked = 0, look_ok = 0;                // of those the looked-up ones
 };
 using OnBatch = std::function<void(int k, const model::SampleOut& o, int row)>;  // entry k's next token: o.row[row]
 std::vector<BatchEnd> batch_loop(model::Model& m, const std::vector<BatchEntry>& e, Watchdog& wd, const OnBatch& on,
@@ -121,9 +126,13 @@ std::vector<BatchEnd> batch_loop(model::Model& m, const std::vector<BatchEntry>&
 // before it (the accepted ones and the bonus), so the tokens are batch_loop's, bit for bit. The step drafts the
 // next drafts (Batch::passes: the most any gate may want, kmax). Positions written stay below each entry's limit:
 // rows at pos .. pos + k_j and the chained draft passes' MTP entries up to pos + k_j + passes - 1.
+class LookupStore;
 struct SpecConf;
 std::vector<BatchEnd> spec_loop(model::Model& m, const std::vector<BatchEntry>& e, Watchdog& wd, const OnBatch& on,
-                                const SpecConf& sc, std::vector<double>* step_t = nullptr);
+                                const SpecConf& sc, std::vector<double>* step_t = nullptr, LookupStore* texts = nullptr);
+
+// After a kBatchSpec's entries: rank 0's `tail` (the entries' new text, one after another) to every rank, and into its store.
+void look_payload(comm::Ring& ring, LookupStore& texts, const std::vector<BatchEntry>& e, std::vector<int32_t> tail, int rank);
 
 // Ranks 1-3: run rank 0's commands until kCmdStop.
 void follow(model::Model& m, comm::Ring& ring, Watchdog& wd, Disk* disk, uint64_t run_id);
@@ -132,6 +141,8 @@ void follow(model::Model& m, comm::Ring& ring, Watchdog& wd, Disk* disk, uint64_
 // --no-spec), the gate's cost model.
 struct SpecConf {
   int kmax = 0;
+  bool lookup = true;       // --no-lookup: only the MTP's drafts
+  float look_row = 11.f;    // ms a row of a looked-up draft
   model::SpecCost cost;
   int force = 0;  // > 0 (tests, --spec-force): every step feeds min(force, drafts there are), whatever the gate says
   bool oracle = false;  // tests (--spec-oracle): BatchEntry::oracle's drafts where an earlier request left them

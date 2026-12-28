@@ -56,6 +56,7 @@
 
 #include "common/check.h"
 #include "server/keepfile.h"
+#include "server/lookup.h"
 #include "server/protocol.h"
 
 namespace srv {
@@ -353,6 +354,7 @@ struct Flight {
   int decoded = 0, runs = 0, batched = 0;
   // the MTP's drafts of the tokens after out.back() (the prefill's last step or the last verify step drafted them)
   std::vector<int32_t> drafts;
+  long looked = 0, look_ok = 0;  // of the drafts below, the looked-up ones
   long steps = 0, verified = 0, accepted = 0;  // its verify steps, drafts fed, drafts accepted
 };
 
@@ -879,7 +881,19 @@ class Server {
     c.n = n;
     const double t_dec = now_s();
     issue(c);
+    std::vector<int32_t> tail;
+    if (spec && g_spec.lookup)
+      for (int k = 0; k < n; ++k) {  // what the ranks lack of each session's text
+        const uint64_t id = fl[k].rq.h.session_id;
+        std::vector<int32_t> now = sess_.at(id).hist;
+        now.push_back(e[k].token);
+        const std::vector<int32_t>& have = texts_.at(id).t;
+        const size_t keep = std::mismatch(have.begin(), have.begin() + (std::ptrdiff_t)std::min(have.size(), now.size()), now.begin()).first - have.begin();
+        e[k].look_id = id, e[k].look_keep = (int32_t)keep, e[k].look_n = (int32_t)(now.size() - keep);
+        tail.insert(tail.end(), now.begin() + (std::ptrdiff_t)keep, now.end());
+      }
     bcast_payload(ring_, e.data(), e.size() * sizeof(BatchEntry), 0);
+    if (spec) look_payload(ring_, texts_, e, std::move(tail), 0);
     uint32_t ctl = 0;
     std::vector<std::vector<int32_t>> samples(n);
     std::vector<char> cancel(n, 0);
@@ -901,7 +915,7 @@ class Server {
     };
     std::vector<double> st;
     const std::vector<BatchEnd> end =
-        spec ? spec_loop(m_, e, wd_, cb, g_spec, &st) : batch_loop(m_, e, wd_, cb, &st);
+        spec ? spec_loop(m_, e, wd_, cb, g_spec, &st, &texts_) : batch_loop(m_, e, wd_, cb, &st);
     if (ctl) m_.set_ctl(0);
     const double dt = now_s() - t_dec;
     std::vector<uint32_t> why(n);
@@ -910,7 +924,7 @@ class Server {
       const BatchEnd& x = end[k];
       Session& S = sess_.at(f.rq.h.session_id);
       f.dec_s += dt, f.decoded += x.sampled, ++f.runs;
-      f.steps += x.steps, f.verified += x.verified, f.accepted += x.accepted;
+      f.steps += x.steps, f.verified += x.verified, f.accepted += x.accepted, f.looked += x.looked, f.look_ok += x.look_ok;
       if (spec) S.gate = x.gate, f.drafts.assign(x.draft, x.draft + x.n_draft);
       if (n > 1) f.batched += x.sampled;
       if (x.fed > 0) {  // the history: the token it started from, and the samples fed after it
@@ -992,11 +1006,11 @@ class Server {
     const auto it = sess_.find(h.session_id);
     const double pf = f.t_first > 0 ? f.t_first - f.t_start : 0;
     std::printf("serve: req %llu session %016llx: prompt %u, reused %d, prefill %.1f ms (%.0f tok/s), %zu tokens, "
-                "decode %.1f tok/s, %d runs (%d tokens in batches), drafts %ld of %ld accepted in %ld steps, %s; session %zu "
+                "decode %.1f tok/s, %d runs (%d tokens in batches), drafts %ld of %ld accepted in %ld steps (looked up: %ld of %ld), %s; session %zu "
                 "positions; pool %d of %zu pages free\n",
                 (unsigned long long)h.req_id, (unsigned long long)h.session_id, h.n_prompt, f.q, 1e3 * pf,
                 (h.n_prompt - f.q) / std::max(1e-9, pf), f.out.size(), f.decoded / std::max(1e-9, f.dec_s), f.runs,
-                f.batched, f.accepted, f.verified, f.steps,
+                f.batched, f.accepted, f.verified, f.steps, f.look_ok, f.looked,
                 why == fe::kStop ? "stop" : why == fe::kLength ? "length" : why == fe::kCancelled ? "cancelled" : "context",
                 it == sess_.end() ? (size_t)0 : it->second.hist.size(), free_pages(), own_.size());
     std::fflush(stdout);
@@ -1065,6 +1079,7 @@ class Server {
   comm::Ring& ring_;
   Watchdog& wd_;
   Disk* disk_;
+  LookupStore texts_;  // looked-up drafts: the same on every rank
   const ServeOptions& o_;
   Io& io_;
   const int P_;

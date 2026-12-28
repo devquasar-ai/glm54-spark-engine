@@ -19,11 +19,12 @@ base's own notes are in `docs/upstream/`; where they differ from this page, this
 6. **The loop** (`engine/model/model.cu`): the gate between the two cycles, and the second cycle's attention over the first
    cycle's chosen keys plus its own last 128 positions.
 7. **Drafts** (`engine/model/mtp.cu`): the model's extra layer proposes two tokens a step, and the main model checks them. The text is the
-   same as without drafts.
+   same as without drafts. When the last tokens stood earlier in the conversation, the tokens after them are used as drafts instead
+   (`engine/server/lookup.h`): copying code runs at about 40 tok/s.
 8. **Prompt processing** (`engine/model/prefill.cu`), 4,096 tokens at a time. For a large chunk the Sparks gather one pass's whole cache for the
    moment they need it; for a small chunk deep into a conversation they exchange the queries instead.
 9. **Server** (`engine/server`, `frontend/`): several conversations share the decode steps, and a follow-up reuses its
-   conversation's cache. The chat template is ported to Rust and compared with the original on 3,107 conversations: the same
+   conversation's cache. Idle conversations move to SSD when memory runs short and come back in about a second. The chat template is ported to Rust and compared with the original on 3,107 conversations: the same
    tokens in all of them. 3,000 parsing cases for reasoning and tool calls also match.
 
 ## Checks against the original

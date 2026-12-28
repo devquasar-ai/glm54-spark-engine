@@ -220,7 +220,7 @@ fn tool_references_to_response(refs: &Value, o: &RenderOptions) -> Result<String
     Ok(s)
 }
 
-const MEDIA: [&str; 7] = ["image", "image_url", "video", "video_url", "audio", "audio_url", "input_audio"];
+pub const MEDIA: [&str; 7] = ["image", "image_url", "video", "video_url", "audio", "audio_url", "input_audio"];
 
 /// `visible_text(content)`
 pub fn visible_text(content: Option<&Value>) -> String {

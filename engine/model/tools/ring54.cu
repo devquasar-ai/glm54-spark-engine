@@ -14,6 +14,7 @@
 //   soak TOKENS.i32 CTX N    combos' random mix alone, over many tokens: each rank names the cache entries that differ
 //   gen TOKENS.i32 N OUT    N greedy tokens after the prompt, without drafts, then with 1 .. K; the ids into OUT
 //   pp CTX M,M..            prompt processing: M positions from CTX on (over a filled cache), tok/s
+//   ppsweep CTX M PxB,..    the same M positions with P overlapped pieces and B blocks a collective
 //   bench CTX R,R..         step times over a filled cache of CTX positions, and where one step's time goes
 #include <algorithm>
 #include <chrono>
@@ -480,6 +481,24 @@ int main(int argc, char** argv) {
           for (int c = 0; c < kKClasses; ++c) if (p.ms[c] > 1) std::printf("  %s %.0f;", kclass_name(c), p.ms[c]);
           std::printf("\n"), std::fflush(stdout);
         }
+      }
+    } else if (mode == "ppsweep") {
+      const int ctx = atoi(argv[a++]), M = atoi(argv[a++]);
+      if (ctx) m.fill_cache(0, ctx, 7);
+      std::vector<int32_t> tok(M);
+      for (int i = 0; i < M; ++i) tok[i] = 1000 + (int)((uint32_t)i * 2654435761u % 100000);
+      for (char* t = strtok(argv[a++], ","); t; t = strtok(nullptr, ",")) {
+        int pc = 2, bl = 4;
+        std::sscanf(t, "%dx%d", &pc, &bl);
+        m.set_prefill(pc, bl);
+        double best = 1e30;
+        for (int k = 0; k < 2; ++k) {
+          m.reset_slot(0), m.drain(), ring.barrier();
+          const double t1 = now();
+          m.wait(m.prefill(0, ctx, M, tok.data(), &greedy));
+          best = std::min(best, now() - t1);
+        }
+        if (!rk) std::printf("ppsweep: %d tokens from %d, %d pieces, %d blocks: %.0f ms (best of 2), %.0f tok/s\n", M, ctx, pc, bl, best * 1e3, M / best), std::fflush(stdout);
       }
     } else if (mode == "bench") {
       const int ctx = atoi(argv[a++]);

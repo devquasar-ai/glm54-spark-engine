@@ -12,6 +12,7 @@
 #include <deque>
 
 #include "common/check.h"
+#include "server/lookup.h"
 
 namespace srv {
 
@@ -172,8 +173,18 @@ std::vector<BatchEnd> batch_loop(model::Model& m, const std::vector<BatchEntry>&
   return end;
 }
 
+void look_payload(comm::Ring& ring, LookupStore& texts, const std::vector<BatchEntry>& e, std::vector<int32_t> tail, int rank) {
+  if (!g_spec.lookup) return;
+  size_t n = 0;
+  for (const BatchEntry& x : e) n += x.look_n;
+  tail.resize(n);
+  if (n) bcast_payload(ring, tail.data(), n * 4, rank);
+  n = 0;
+  for (const BatchEntry& x : e) texts.sync(x.look_id, x.look_keep, tail.data() + n, x.look_n), n += x.look_n;
+}
+
 std::vector<BatchEnd> spec_loop(model::Model& m, const std::vector<BatchEntry>& e, Watchdog& wd, const OnBatch& on,
-                                const SpecConf& sc, std::vector<double>* step_t) {
+                                const SpecConf& sc, std::vector<double>* step_t, LookupStore* texts) {
   const int kmax = sc.kmax;
   const model::SpecCost& cost = sc.cost;
   const int n = (int)e.size();
@@ -185,11 +196,13 @@ std::vector<BatchEnd> spec_loop(model::Model& m, const std::vector<BatchEntry>& 
   std::vector<char> live(n, 1);
   std::vector<int> feed, fpos(n, 0);  // entries whose last token a final step feeds, at fpos
   std::vector<int32_t> last(n, 0);
+  std::vector<Lookup*> text(n, nullptr);
   for (int k = 0; k < n; ++k) {
     pos[k] = e[k].pos0, x[k] = e[k].token;
     D[k].assign(e[k].draft, e[k].draft + std::clamp(e[k].n_draft, 0, model::kMaxDrafts));
     end[k].gate = e[k].gate;
     end[k].gate.kmax = kmax;
+    if (texts && sc.lookup && sc.force <= 0 && e[k].n_oracle == 0) text[k] = &texts->at(e[k].look_id);
     if (e[k].max_new < 1) live[k] = 0, end[k].why = kEndLength;
     else if (pos[k] >= e[k].limit) live[k] = 0, end[k].why = kEndContext;
   }
@@ -197,6 +210,7 @@ std::vector<BatchEnd> spec_loop(model::Model& m, const std::vector<BatchEntry>& 
     model::Batch b;
     b.spec = 1;
     int first[model::kMaxSess], kk[model::kMaxSess], ent[model::kMaxSess];
+    bool looked[model::kMaxSess];
     int ns = 0, left = 0;
     for (int k = 0; k < n; ++k) left += live[k];
     for (int k = 0; k < n; ++k) {
@@ -213,9 +227,30 @@ std::vector<BatchEnd> spec_loop(model::Model& m, const std::vector<BatchEntry>& 
       }
       int kj = sc.force > 0 ? std::min(sc.force, (int)D[k].size()) : end[k].gate.choose(cost, (int)D[k].size());
       // up to max_new - sampled: the last row then feeds the request's last token when the drafts before it hold
+      // looked-up drafts instead, when they begin as the MTP's and promise more tokens a ms
+      bool lk = false;
+      if (text[k]) {
+        int32_t c[model::kMaxDrafts];
+        int len = 0;
+        const int nc = text[k]->find(c, model::kMaxDrafts, &len);
+        if (nc >= 2 && (D[k].empty() || D[k][0] == c[0])) {
+          const model::SpecGate& g = end[k].gate;
+          const float p1 = D[k].empty() ? g.look : 0.95f, p = len >= 16 ? std::max(g.look, 0.9f) : g.look;
+          float cum = 1.f, mv = 1.f, v = 1.f, best = 0.f;
+          for (int r = 0; r < kj; ++r) cum *= g.p[r], mv += cum;
+          mv /= cost.c1 + (float)kj * cost.drow, cum = 1.f;
+          int kl = 0;
+          for (int r = 1; r <= nc; ++r) {
+            cum *= r == 1 ? p1 : p, v += cum;
+            const float w = v / (cost.c1 + cost.drow + (float)(r - 1) * sc.look_row);
+            if (w > best) best = w, kl = r;
+          }
+          if (kl >= 2 && best > mv) lk = true, kj = kl, D[k].assign(c, c + kl);
+        }
+      }
       kj = std::min({kj, e[k].limit - 1 - pos[k], e[k].max_new - end[k].sampled, model::kMaxRows - b.R - 1 - left});
       kj = std::max(kj, 0);
-      first[ns] = b.R, kk[ns] = kj, ent[ns] = k;
+      first[ns] = b.R, kk[ns] = kj, ent[ns] = k, looked[ns] = lk;
       for (int r = 0; r <= kj; ++r) {
         b.tokens[b.R] = r == 0 ? x[k] : D[k][r - 1];
         b.pos[b.R] = pos[k] + r, b.slot[b.R] = e[k].slot, b.sess[b.R] = ns;
@@ -238,7 +273,10 @@ std::vector<BatchEnd> spec_loop(model::Model& m, const std::vector<BatchEntry>& 
       const int k = ent[s], c0 = first[s], a = o.accepted[s];
       BatchEnd& z = end[k];
       if (a < 0 || a > kk[s]) die("spec_loop: entry %d accepted %d of %d drafts", k, a, kk[s]);
-      z.gate.update(kk[s], a, kk[s] == 0 && !D[k].empty() ? (int)(D[k][0] == o.row[c0].token) : -1);
+      if (looked[s] && kk[s] > 0) {
+        z.looked += kk[s], z.look_ok += a;
+        for (int j = 1; j < kk[s] && j <= a; ++j) z.gate.look += ((j < a ? 1.f : 0.f) - z.gate.look) / 8;  // the first is the MTP's too
+      } else z.gate.update(kk[s], a, kk[s] == 0 && !D[k].empty() ? (int)(D[k][0] == o.row[c0].token) : -1);
       ++z.steps, z.verified += kk[s], z.accepted += a;
       const int p0 = pos[k];  // row 0's position; fed == sampled here
       fed[k] += a + 1, pos[k] += a + 1;
@@ -247,6 +285,7 @@ std::vector<BatchEnd> spec_loop(model::Model& m, const std::vector<BatchEntry>& 
       for (; i <= a && !ended; ++i) {
         const int32_t t = o.row[c0 + i].token;
         if (on) on(k, o, c0 + i);
+        if (text[k]) text[k]->add(t);
         ++z.sampled;
         if (std::find(e[k].stop, e[k].stop + e[k].n_stop, t) != e[k].stop + e[k].n_stop) z.why = kEndStop, ended = true;
         else if (z.sampled >= e[k].max_new) z.why = kEndLength, ended = true;
@@ -292,6 +331,7 @@ std::vector<BatchEnd> spec_loop(model::Model& m, const std::vector<BatchEntry>& 
 void follow(model::Model& m, comm::Ring& ring, Watchdog& wd, Disk* disk, uint64_t run_id) {
   (void)run_id;
   const int rank = ring.rank();
+  LookupStore texts;
   for (;;) {
     const Cmd c = bcast(ring, Cmd{});
     if (c.op == kCmdStop) break;
@@ -307,7 +347,10 @@ void follow(model::Model& m, comm::Ring& ring, Watchdog& wd, Disk* disk, uint64_
     } else if (c.op == kCmdBatch) {
       std::vector<BatchEntry> e(c.n);
       bcast_payload(ring, e.data(), e.size() * sizeof(BatchEntry), rank);
-      if (c.flags & kBatchSpec) spec_loop(m, e, wd, nullptr, g_spec);
+      if (c.flags & kBatchSpec) {
+        look_payload(ring, texts, e, {}, rank);
+        spec_loop(m, e, wd, nullptr, g_spec, nullptr, &texts);
+      }
       else batch_loop(m, e, wd, nullptr);
     } else if (c.op == kCmdSpill || c.op == kCmdUnspill) {
       std::vector<int32_t> p(c.n);

@@ -749,6 +749,10 @@ void Model::set_tune(uint32_t bits) {
   drain();
   d_->opt.tune = bits;
 }
+void Model::set_prefill(int pieces, int comm_blocks) {
+  drain();
+  d_->opt.prefill_pieces = pieces, d_->opt.prefill_comm_blocks = comm_blocks;
+}
 void Model::set_graphs(bool on) {
   drain();
   d_->opt.graphs = on;

@@ -23,6 +23,7 @@ struct SpecCost {
 // draft 1 is judged anyway (against the step's sample) and p0 keeps moving: the gate opens again when it would pay.
 struct SpecGate {
   float p[kMaxDrafts];
+  float look = 0.5f;  // looked-up drafts (server/lookup.h): the chance that the next one holds
   int kmax = 3;
   SpecGate() : SpecGate(3) {}
   explicit SpecGate(int kmax_, float p0 = 0.6f) : kmax(kmax_) { std::fill(p, p + kMaxDrafts, p0); }

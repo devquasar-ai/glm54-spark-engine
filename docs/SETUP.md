@@ -46,10 +46,11 @@ curl http://localhost:8000/v1/chat/completions -H 'Content-Type: application/jso
 | `PORT` | 8000 | |
 | `ADDRS` | localhost and the default route's address | addresses to listen on |
 | `KEY_FILE` | none | file with an API key; without it anyone on the network can use the API |
-| `MAX_CTX` | 262144 | tokens one conversation may reach |
+| `MAX_CTX` | 524288 | tokens one conversation may reach (less if a Spark has less memory free) |
+| `DISK_GIB` | 64 | SSD space on each Spark for idle conversations, in `~/glm54-run/spill`; 0: they are dropped |
 | `ENGINE_ARGS` | | more options, listed at the top of `engine/server/main.cpp` |
 
-`reasoning_effort` is `low`, `high` or `max` (the model's default). Logs: `serve.log`, `front.log` in `~/glm54-run`.
+`reasoning_effort` is `low`, `high` or `max` (the model's default); a request that names none and allows at most 8,192 tokens gets `low`. Logs: `serve.log`, `front.log` in `~/glm54-run`.
 
 ## 5. Check
 ```

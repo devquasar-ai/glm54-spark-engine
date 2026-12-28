@@ -16,14 +16,14 @@ Measured on the same four Sparks as our [vLLM recipe](https://github.com/devquas
 
 | | This engine | vLLM recipe |
 |---|---:|---:|
-| One user, with drafts | 26-27 tok/s | 21.5 tok/s |
+| One user, with drafts | 24-29 tok/s; about 40 when copying text | 21.5 tok/s |
 | One user, without drafts | 20 tok/s | 12.3 tok/s |
-| Reading a prompt of about 4,000 tokens | 590 tok/s | about 330 tok/s |
-| Reading a prompt of about 212,000 tokens | 523 tok/s (6 min 39 s) | about 330 tok/s (257,000 tokens) |
-| Longest conversation | 262,144 tokens | 262,144 tokens |
+| Reading a prompt of about 4,000 tokens | 675 tok/s | about 330 tok/s |
+| Reading a prompt of about 505,000 tokens | 525 tok/s (16 min) | not possible (262,144 at most) |
+| Longest conversation | 524,288 tokens | 262,144 tokens |
 | Start | about 25 s | about 6 min |
 
-Several users at once, short prompts, 200 tokens each. The vLLM figures come from another set of prompts, so compare them roughly:
+Several users at once (measured before the latest speed-ups), short prompts, 200 tokens each. The vLLM figures come from another set of prompts, so compare them roughly:
 
 | Users | Each | Together | vLLM together |
 |---:|---:|---:|---:|
@@ -38,11 +38,12 @@ With about 30 users or more, vLLM produces more in total.
 
 ## What it does
 - Chat with reasoning, tool calls and streaming at `/v1/chat/completions`.
-- Conversations of up to 262,144 tokens. All conversations share a cache of about 418,000 tokens.
+- Conversations of up to 524,288 tokens: five words hidden in a 505,000-token prompt were all found. All conversations share a cache
+  of about 600,000 tokens in memory; idle ones move to SSD (64 GiB a Spark, about 6 million tokens) and come back in about a second.
 - A follow-up question reuses the cache: over a 212,000-token conversation the first token came after 0.2 s.
 
 ## Limits
-- **Text only.** The model can read images, but this engine cannot yet; it refuses them. The vLLM recipes include one with vision.
+- **Text only.** The model can read images, but this engine cannot yet; the model gets a note that an image was left out. The vLLM recipes include one with vision.
 - Exactly four Sparks in a ring, and nothing else large running on them.
 - At most 16 conversations are written in one step; more take turns.
 

@@ -308,7 +308,6 @@ void Model::Impl::prefill_chunk(int sl, int a, int M, const int32_t* tokens, boo
       mark(kKQb, l);
       if (full) short_coll([&](cudaStream_t s) { comm::glm::allgather_idxq(ch, iq, m, s); });
       mark(kKAgQ, l);
-      flush();  // the piece before's sublayer end (the layer before's last piece's), behind this piece's short ones
       const size_t K = kShardMaxKeys;
       if (full) {
         // each rank's best 2,048 of the keys it holds, exchanged; then the keys of the exact top-2048 held here. Rows at
@@ -342,6 +341,9 @@ void Model::Impl::prefill_chunk(int sl, int a, int M, const int32_t* tokens, boo
         });
         mark(kKAgHeads, l);
       }
+      // the piece before's sublayer end (the layer before's last piece's), behind all of this piece's short collectives
+      // (the candidates' and the cache's too: on the one stream they would wait for it, and the compute for them)
+      flush();
       for (int s0 = r0; s0 < r0 + m; s0 += kSub) {
         const int n = std::min(kSub, r0 + m - s0);
         const uint16_t* q = p.q + (size_t)s0 * kOProjK;

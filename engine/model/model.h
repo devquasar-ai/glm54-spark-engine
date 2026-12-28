@@ -159,7 +159,7 @@ struct Options {
   int prefill_rows = 4096;  // rows a prefill chunk, at most (<= kMaxChunk)
   int prefill_pieces = 2;   // kTunePfOverlap: pieces a chunk (1-8), each of a multiple of 64 rows (2: measured best)
   int prefill_min_piece = 512;  // kTunePfOverlap: rows of a piece at least (chunks of fewer than twice that: one piece)
-  int prefill_comm_blocks = 4;  // kTunePfOverlap: blocks of the overlapped reduce-scatters and all-gathers (1-16; T6: 4)
+  int prefill_comm_blocks = 2;  // kTunePfOverlap: blocks of the overlapped reduce-scatters and all-gathers (1-16; more take the GPU from the compute)
   // the decode expert kernels' up variant (gx::DecodeCfg::up): 0, the default (glm53 decision 11's K order), or
   // gx::kUpPrefillOrder (6): decode = prefill bit for bit (glm_run check's strong form; experts.md § 8.1)
   int moe_up = 0;
@@ -243,6 +243,7 @@ class Model {
   size_t cache_pos_bytes() const;
   // Positions [0, n) of slot src's caches to slot dst's (queued on the model's stream; the two ranges may overlap).
   void cache_copy(int dst, int src, int n);
+  void set_prefill(int pieces, int comm_blocks);  // Options::prefill_pieces, prefill_comm_blocks from the next chunk on
   // Positions [a, a + n) of slot's caches to / from host memory (pinned for speed): cache by cache (layers 0-78's
   // KV, then the index keys, then their scales), each a block of `block` >= n positions starting at the block's
   // first position; cache_pos_bytes() * block bytes in all. Synchronous.
