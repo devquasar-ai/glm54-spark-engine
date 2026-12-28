@@ -43,6 +43,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <map>
@@ -590,6 +591,8 @@ class Server {
           c.ops[c.n_ops++] = {kOpCopy, at, s.page, (int)s.hist.size()};
           c.ops[c.n_ops++] = {kOpReset, at, 0, 0};
           issue(c);
+          std::printf("serve: session %016llx moved: pages %d+%d to %d+%d, %zu positions\n", (unsigned long long)id, s.page,
+                      s.npages, at, need, s.hist.size());
           mark(0, s.page, s.npages);
         }
         mark(id, at, need);
@@ -623,11 +626,20 @@ class Server {
     }
   }
 
+  // tests: with GLM54_TRACE=DIR in the environment, a request's tokens go to DIR/trace.<req>
+  static std::FILE* trace(const Request& rq) {
+    static const char* dir = std::getenv("GLM54_TRACE");
+    return dir ? std::fopen((std::string(dir) + "/trace." + std::to_string(rq.h.req_id)).c_str(), "a") : nullptr;
+  }
   void tokens(const Request& rq, const model::SampleOut& o, int row) {
     const bool lp = rq.h.flags & fe::kFlagLogprobs;
     const int nt = lp ? std::min<int>({(int)rq.h.n_top_logprobs, model::kTopLogprobs, o.n_top}) : 0;
     const fe::TokensHeader t{rq.h.req_id, 1, (lp ? fe::kTokLogprobs : 0u) | (nt ? fe::kTokTop : 0u)};
     const uint32_t id = (uint32_t)o.row[row].token;
+    if (std::FILE* t = trace(rq)) {  // token, the log-probability it was drawn with, its row, the step
+      std::fprintf(t, "%u %.4f %d %u\n", id, o.row[row].logprob, row, o.seq);
+      std::fclose(t);
+    }
     Frame f(fe::kTokens);
     f.add(&t).add(&id);
     if (lp) f.add(&o.row[row].logprob);
@@ -689,6 +701,12 @@ class Server {
     f.sp.top_k = (int32_t)std::min<uint32_t>(h.top_k, 1u << 30);
     f.sp.n_top = (h.flags & fe::kFlagLogprobs) ? (int32_t)std::min<uint32_t>(h.n_top_logprobs, model::kTopLogprobs) : 0;
     f.sp.seed = (h.flags & fe::kFlagSeed) ? h.seed : rng_();
+    if (std::FILE* t = trace(f.rq)) {
+      std::fprintf(t, "seed %llu T %g top_p %g top_k %d\nprompt", (unsigned long long)f.sp.seed, f.sp.temperature, f.sp.top_p, f.sp.top_k);
+      for (const int32_t x : f.rq.prompt) std::fprintf(t, " %d", x);
+      std::fprintf(t, "\n");
+      std::fclose(t);
+    }
     flying_.insert(h.session_id);
     const Go g = go(f);
     if (g == kGoWait) {

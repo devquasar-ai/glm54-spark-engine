@@ -2,6 +2,16 @@
 //   ring54 [--fleet FILE] [--rank r] --weights PATH (%d: the rank) | --synthetic   [--local: one box, loop-back, no network]
 //          [--max-ctx N] [--drafts K] mode...
 //   ref TOKENS.i32 REFDIR   the prompt in eager 16-row steps against ref54.py (hidden rows, logits)
+//   deep TOKENS.i32 OUT L W    the last L rows of a long text (logits into OUT.<k>.f32), the W tokens before them written by
+//                           prefill, by eager 16-row steps, by graph steps of 3 rows whose last row is a wrong draft
+//   paths TOKENS.i32 WHICH  (with --page 1024 --slots 100) a long text cached in one go (o) and in other ways: pieces (p),
+//                           moved between pieces (m), decoded beside another session (b), 1 to 3 rows a step sampled at
+//                           temperature 1 with rejected drafts (t); their last 128 rows' KL against o, the caches' differing bytes
+//   score[16] TOKENS.i32 FROM OUT  (16: by eager 16-row decode steps, not prefill) each token's probability given the ones before it, from position FROM on: OUT.f32 rows of
+//                           (p of the token, the mass above it, the best token, its p)
+//   combos TOKENS.i32 CTX N   N tokens after CTX written by graph steps of every (rows, draft passes) and by a random mix of
+//                           them, with rejected drafts, sampled at temperature 1: the caches' bytes against eager steps'
+//   soak TOKENS.i32 CTX N    combos' random mix alone, over many tokens: each rank names the cache entries that differ
 //   gen TOKENS.i32 N OUT    N greedy tokens after the prompt, without drafts, then with 1 .. K; the ids into OUT
 //   pp CTX M,M..            prompt processing: M positions from CTX on (over a filled cache), tok/s
 //   bench CTX R,R..         step times over a filled cache of CTX positions, and where one step's time goes
@@ -72,6 +82,10 @@ struct RefSink : Sink {
   }
 };
 
+struct Keep54 : Sink {
+  std::vector<float> x;
+  void logits(const int32_t*, int R, const float* full, bool mtp) override { if (!mtp) x.insert(x.end(), full, full + (size_t)R * kVocab); }
+};
 int main(int argc, char** argv) {
   comm::Options co;
   co.cap = 4 << 20, co.bootstrap_timeout_s = 120;
@@ -89,6 +103,8 @@ int main(int argc, char** argv) {
     else if (s == "--weights") weights = argv[++a];
     else if (s == "--max-ctx") mo.max_ctx = atoi(argv[++a]);
     else if (s == "--drafts") mo.drafts = atoi(argv[++a]);
+    else if (s == "--page") mo.page = atoi(argv[++a]);
+    else if (s == "--slots") mo.slots = atoi(argv[++a]);
     else if (s == "--chunk") mo.prefill_rows = atoi(argv[++a]);
     else if (s == "--pieces") mo.prefill_pieces = atoi(argv[++a]);
     else die("ring54: unknown option %s", s.c_str());
@@ -194,6 +210,253 @@ int main(int argc, char** argv) {
           f.write((const char*)g.data(), g.size() * 4);
         }
       }
+    } else if (mode == "deep") {
+      const auto tok = file<int32_t>(argv[a++]);
+      const std::string out = argv[a++];
+      const int L = atoi(argv[a++]), W = atoi(argv[a++]), M = (int)tok.size(), q = M - L;
+      struct Keep : Sink {
+        std::vector<float> x;
+        void logits(const int32_t*, int R, const float* full, bool mtp) override { if (!mtp) x.insert(x.end(), full, full + (size_t)R * kVocab); }
+      };
+      const char* how[3] = {"prefill", "eager 16-row steps", "graph steps, every third row a wrong draft"};
+      for (int k = 0; k < 3; ++k) {
+        m.reset_slot(0), m.drain(), ring.barrier();
+        const double t = now();
+        int p = k ? q - W : q;
+        m.wait(m.prefill(0, 0, p, tok.data(), &greedy));
+        while (p < q) {
+          Batch b;
+          const int n = k == 1 ? std::min(16, q - p) : std::min(2, q - p);
+          b.R = k == 1 ? n : n + 1, b.passes = k == 1 ? 0 : std::min(2, mo.drafts), b.spec = k == 2;
+          for (int r = 0; r < b.R; ++r) b.tokens[r] = r < n ? tok[p + r] : (tok[p + r] + 777) % 150000, b.pos[r] = p + r;
+          if (k == 1) b.flags = kFlagLogits;
+          struct Null : Sink {} none;
+          m.wait(k == 1 ? m.launch(b, &none) : m.launch(b)), p += n;
+        }
+        Keep sk;
+        for (; p < M; p += 16) {
+          Batch b;
+          b.R = std::min(16, M - p), b.passes = 0, b.flags = kFlagLogits;
+          for (int r = 0; r < b.R; ++r) b.tokens[r] = tok[p + r], b.pos[r] = p + r;
+          m.wait(m.launch(b, &sk));
+        }
+        if (rk) continue;
+        double nll = 0;
+        int hit = 0;
+        for (int i = 0; i + 1 < L; ++i) {
+          const float* z = &sk.x[(size_t)i * kVocab];
+          const float mx = *std::max_element(z, z + kVocab);
+          double t2 = 0;
+          for (int j = 0; j < kVocab; ++j) t2 += std::exp(z[j] - mx);
+          nll += mx + std::log(t2) - z[tok[q + i + 1]], hit += z[tok[q + i + 1]] == mx;
+        }
+        std::ofstream((out + "." + std::to_string(k) + ".f32"), std::ios::binary).write((const char*)sk.x.data(), sk.x.size() * 4);
+        std::printf("deep: %d tokens, the %d before the last %d written by %s: next token right %d/%d, mean -log p %.4f; %.0f s\n", M, W, L, how[k], hit, L - 1, nll / (L - 1), now() - t), std::fflush(stdout);
+      }
+    } else if (mode == "paths") {
+      const auto tok = file<int32_t>(argv[a++]);
+      const std::string which = argv[a++];
+      const int M = (int)tok.size(), q = M - 128, S1 = 1, S2 = 50;
+      const Sampling warm = [] { Sampling x; x.temperature = 1.f, x.top_p = .95f, x.seed = 5; return x; }();
+      std::vector<float> base;
+      const size_t pb = m.cache_pos_bytes() * mo.page;
+      std::vector<uint8_t> c0, c1(pb);
+      for (char w : which) {
+        for (int x = 0; x < mo.slots; ++x) m.reset_slot(x);
+        m.drain(), ring.barrier();
+        const double t = now();
+        int sl = S1;
+        auto pf = [&](int x, int y) { m.wait(m.prefill(sl, x, y - x, tok.data() + x, &greedy)), m.drain(); };
+        if (w == 'o') pf(0, q);
+        else if (w == 'p') pf(0, 25345), pf(25345, 25399), pf(25399, 25429), pf(25429, 25649), pf(25649, q);
+        else if (w == 'm') pf(0, 25649), m.cache_copy(S2, S1, 25649), m.reset_slot(S2), sl = S2, pf(25649, q);
+        else {
+          const int d0 = q - 2400;
+          pf(0, d0);
+          if (w == 'b') sl = S2, pf(0, 800), sl = S1;
+          for (int p = d0, n = 0; p < q; ++n) {
+            Batch b;
+            const int k = std::min(w == 'b' ? 2 : n % 3, q - 1 - p), good = w == 'b' ? 1 : (n / 3) % (k + 1);
+            for (int r = 0; r <= k; ++r) b.tokens[b.R] = r <= good ? tok[p + r] : 5000 + r, b.pos[b.R] = p + r, b.slot[b.R] = S1, ++b.R;
+            if (w == 'b') {
+              b.nsess = 2, b.sp[1] = warm;
+              for (int r = 0; r < 3; ++r) b.tokens[b.R] = tok[800 + n % 1000 + r], b.pos[b.R] = 800 + n % 1000 + r, b.slot[b.R] = S2, b.sess[b.R] = 1, ++b.R;
+            }
+            b.sp[0] = warm, b.spec = 1, b.passes = 2;
+            m.wait(m.launch(b)), p += std::min(good, k) + 1;
+          }
+        }
+        // the cache against o's, by page: the share of bytes that differ
+        std::vector<int> bad;
+        double tot = 0;
+        for (int g = 0; g * mo.page + mo.page <= q; ++g) {
+          m.cache_get(sl + g, 0, mo.page, c1.data(), mo.page);
+          if (w == 'o') { c0.insert(c0.end(), c1.begin(), c1.end()); continue; }
+          size_t d = 0;
+          for (size_t i = 0; i < pb; i += 7) d += c1[i] != c0[g * pb + i];
+          const double f = 7. * d / pb;
+          tot += f;
+          bad.push_back((int)(100 * f + .5));
+        }
+        Keep54 sk;
+        for (int p = q; p < M; p += 16) {
+          Batch b;
+          b.R = 16, b.passes = 0, b.flags = kFlagLogits;
+          for (int r = 0; r < 16; ++r) b.tokens[r] = tok[p + r], b.pos[r] = p + r, b.slot[r] = sl;
+          m.wait(m.launch(b, &sk));
+        }
+        std::string line;
+        for (int x : bad) line += " " + std::to_string(x);
+        if (!rk) {
+          if (w == 'o') base = sk.x;
+          double kl = 0, worst = 0;
+          for (int i = 0; i < 128; ++i) {
+            const float *x = &sk.x[(size_t)i * kVocab], *y = &base[(size_t)i * kVocab];
+            auto lse = [](const float* z) { const double mx = *std::max_element(z, z + kVocab); double u = 0; for (int j = 0; j < kVocab; ++j) u += std::exp(z[j] - mx); return mx + std::log(u); };
+            const double lx = lse(x), ly = lse(y);
+            double k = 0;
+            for (int j = 0; j < kVocab; ++j) k += std::exp(y[j] - ly) * ((y[j] - ly) - (x[j] - lx));
+            kl += k / 128, worst = std::max(worst, k);
+          }
+          std::printf("paths %c: KL against one go %.5f, worst %.4f; %.0f s\n", w, kl, worst, now() - t);
+        }
+        if (w != 'o') std::printf("paths %c rank %d: %% of cache bytes differing by page:%s\n", w, rk, line.c_str());
+        std::fflush(stdout);
+      }
+    } else if (mode == "score" || mode == "score16") {
+      const auto tok = file<int32_t>(argv[a++]);
+      const int from = atoi(argv[a++]), M = (int)tok.size();
+      const std::string out = argv[a++];
+      struct Score : Sink {
+        const std::vector<int32_t>* tok;
+        std::vector<float> x;
+        void logits(const int32_t* pos, int R, const float* full, bool mtp) override {
+          for (int r = 0; !mtp && r < R; ++r) {
+            const int p = pos[r];
+            if (p + 1 >= (int)tok->size()) continue;
+            const float *z = full + (size_t)r * kVocab, v = z[(*tok)[p + 1]];
+            const int b = (int)(std::max_element(z, z + kVocab) - z);
+            double all = 0, above = 0;
+            for (int j = 0; j < kVocab; ++j) {
+              if (z[j] < z[b] - 40) continue;
+              const double e = std::exp((double)z[j] - z[b]);
+              all += e, above += z[j] > v ? e : 0;
+            }
+            for (double y : {std::exp((double)v - z[b]) / all, above / all, (double)b, 1 / all}) x.push_back((float)y);
+          }
+        }
+      } sk;
+      sk.tok = &tok;
+      const double t = now();
+      m.reset_slot(0), m.wait(m.prefill(0, 0, from, tok.data(), &greedy));
+      if (mode == "score") m.prefill(0, from, M - from, tok.data() + from, nullptr, kFlagLogits, &sk);
+      else
+        for (int p = from; p < M; p += 16) {
+          Batch b;
+          b.R = std::min(16, M - p), b.passes = 0, b.flags = kFlagLogits;
+          for (int r = 0; r < b.R; ++r) b.tokens[r] = tok[p + r], b.pos[r] = p + r;
+          m.wait(m.launch(b, &sk));
+        }
+      if (!rk) {
+        std::ofstream(out + ".f32", std::ios::binary).write((const char*)sk.x.data(), sk.x.size() * 4);
+        std::printf("score: %zu tokens; %.0f s\n", sk.x.size() / 4, now() - t), std::fflush(stdout);
+      }
+    } else if (mode == "combos") {
+      const auto tok = file<int32_t>(argv[a++]);
+      const int C = atoi(argv[a++]), N = atoi(argv[a++]);  // multiples of 4
+      Sampling warm;
+      warm.temperature = 1.f, warm.top_p = .95f, warm.seed = 5;
+      m.reset_slot(0), m.wait(m.prefill(0, 0, C, tok.data(), &greedy));
+      const size_t eb = m.cache_pos_bytes();
+      std::vector<uint8_t> want(eb * N), got(eb * N);
+      auto eager = [&](int shift) {
+        for (int p = C; p < C + N; p += 16) {
+          Batch b;
+          b.R = std::min(16, C + N - p), b.passes = 0, b.flags = kFlagLogits;
+          for (int r = 0; r < b.R; ++r) b.tokens[r] = tok[p + r + shift], b.pos[r] = p + r;
+          Sink none;
+          m.wait(m.launch(b, &none));
+        }
+      };
+      eager(0), m.cache_get(0, C, N, want.data(), N);
+      uint32_t rnd = 12345;
+      for (int k : {1, 2, 4, 5, 7, 8, 9}) {  // 3 (rows - 1) + passes, then the mix
+        eager(777);  // other tokens' entries: a step that writes nothing shows
+        const double t = now();
+        int steps = 0;
+        for (int p = C; p < C + N; ++steps) {
+          rnd = rnd * 1664525u + 1013904223u;
+          const int c = k < 9 ? k : 3 * (int)((rnd >> 16) % 3) + 1 + (int)((rnd >> 20) % 2), R = std::min(c / 3 + 1, C + N - p), good = (int)((rnd >> 24) % R);
+          Batch b;
+          b.R = R, b.spec = 1, b.passes = c % 3, b.sp[0] = warm;
+          for (int r = 0; r < R; ++r) b.tokens[r] = r <= good ? tok[p + r] : 5000 + r, b.pos[r] = p + r;
+          m.wait(m.launch(b)), p += good + 1;
+        }
+        m.cache_get(0, C, N, got.data(), N);
+        // by cache array: entries of every pass (352 B), then the index keys (256 B)
+        size_t bad = 0, all = 0, off = 0, first = N;
+        while (off < want.size()) {
+          const size_t w = off < (size_t)kKvCaches * 352 * (N / 4) ? 352 : 256;
+          for (int e = 0; e < N / 4; ++e, off += w, ++all)
+            if (w == 352 ? all / (N / 4) != (size_t)kMtpPass : off < want.size() - (size_t)N / 4 * 256)  // not the MTP layer's
+            if (std::memcmp(&want[off], &got[off], w)) ++bad, first = std::min(first, (size_t)e * 4);
+        }
+        double x = bad, xs[4] = {x, x, x, x};
+        if (co.mode == comm::Options::kRing) ring.allgather_host(&x, xs, 8);
+        if (!rk) std::printf("combos %s: %d tokens in %d steps, %.1f ms a step; entries that differ, by rank: %.0f %.0f %.0f %.0f of %zu; the first at %zu\n", k < 9 ? ("rows " + std::to_string(k / 3 + 1) + " passes " + std::to_string(k % 3)).c_str() : "mix", N, steps, (now() - t) * 1e3 / steps, xs[0], xs[1], xs[2], xs[3], all, first), std::fflush(stdout);
+      }
+    } else if (mode == "soak") {
+      const auto tok = file<int32_t>(argv[a++]);
+      const int C = atoi(argv[a++]), N = atoi(argv[a++]), Q = 1024;  // multiples of 4; N of Q
+      Sampling warm;
+      warm.temperature = 1.f, warm.top_p = .95f, warm.seed = 5;
+      m.reset_slot(0), m.wait(m.prefill(0, 0, C, tok.data(), &greedy));
+      const size_t eb = m.cache_pos_bytes();
+      std::vector<uint8_t> want(eb * N), got(eb * Q), first(eb * N), zero(eb * Q, 0);
+      double t = now();
+      uint32_t rnd = 777;
+      int steps = 0;
+      for (int p = C, done = 0; p < C + N; ++steps) {
+        rnd = rnd * 1664525u + 1013904223u;
+        const int R = std::min((int)((rnd >> 16) % 3) + 1, C + N - p), good = (int)((rnd >> 24) % R);
+        Batch b;
+        b.R = R, b.spec = 1, b.passes = 1 + (int)((rnd >> 20) % 2), b.sp[0] = warm;
+        for (int r = 0; r < R; ++r) b.tokens[r] = r <= good ? tok[p + r] : 5000 + r, b.pos[r] = p + r;
+        m.wait(m.launch(b)), p += good + 1;
+        for (; done + Q <= p - C; done += Q) {  // as written, to tell a bad write from a later overwrite
+          m.cache_get(0, C + done, Q, first.data() + eb * done, Q);
+          if (!rk) std::printf("soak: %d tokens, %d steps, %.0f s\n", done + Q, steps, now() - t), std::fflush(stdout);
+        }
+      }
+      auto report = [&](const char* what, const uint8_t* x, const uint8_t* y, int at) {
+        size_t off = 0, bad = 0;
+        for (int arr = 0; off < eb * Q; ++arr) {
+          const size_t w = arr < kKvCaches ? 352 : 256;
+          for (int e = 0; e < Q / 4; ++e, off += w)
+            if (arr != kMtpPass && off < eb * Q - (size_t)Q / 4 * 256 && std::memcmp(x + off, y + off, w) && ++bad <= 6)
+              std::printf("soak rank %d: %s: array %d position %d\n", rk, what, arr, at + 4 * e + rk);
+        }
+        if (bad) std::printf("soak rank %d: %s: block at %d: %zu entries\n", rk, what, at, bad), std::fflush(stdout);
+        return bad;
+      };
+      size_t over = 0, wrong = 0;
+      for (int d = 0; d < N; d += Q) {
+        m.cache_get(0, C + d, Q, got.data(), Q);
+        over += report("changed after it was written", first.data() + eb * d, got.data(), C + d);
+      }
+      for (int d = 0; d < N; d += Q) m.cache_put(0, C + d, Q, zero.data(), Q);
+      Sink none;
+      for (int p = C; p < C + N; p += 16) {
+        Batch b;
+        b.R = 16, b.passes = 0, b.flags = kFlagLogits;
+        for (int r = 0; r < 16; ++r) b.tokens[r] = tok[p + r], b.pos[r] = p + r;
+        m.wait(m.launch(b, &none));
+      }
+      for (int d = 0; d < N; d += Q) {
+        m.cache_get(0, C + d, Q, got.data(), Q);
+        wrong += report("differs from the eager steps", got.data(), first.data() + eb * d, C + d);
+      }
+      std::printf("soak rank %d: finished: %d tokens, %d steps; %zu entries overwritten, %zu written differently; %.0f s\n", rk, N, steps, over, wrong, now() - t), std::fflush(stdout);
     } else if (mode == "pp") {
       const int ctx = atoi(argv[a++]);
       if (ctx) m.fill_cache(0, ctx, 7);

@@ -249,7 +249,7 @@ pub fn effort_name(v: Option<&Value>) -> Option<&'static str> {
     }
 }
 
-/// A tool as the client sent it (the template renders its `function` object key by key, without
+/// A tool as vLLM gives it to the template (which renders its `function` object key by key, without
 /// `strict` and `defer_loading`): checked for a function with a name, null values dropped.
 fn tool_payload(t: &Value) -> Result<Value, String> {
     let o = t.as_object().ok_or("each tool must be an object")?;
@@ -261,7 +261,12 @@ fn tool_payload(t: &Value) -> Result<Value, String> {
     if !f.get("name").map_or(false, Value::is_string) {
         return Err("each tool function needs a name".into());
     }
-    let f: Map<String, Value> = f.iter().filter(|(_, v)| !v.is_null()).map(|(k, v)| (k.clone(), v.clone())).collect();
+    // name, description, parameters first whatever the client's order (LiteLLM sends parameters before the
+    // description): the order vLLM's FunctionDefinition gives the template
+    const FIRST: [&str; 3] = ["name", "description", "parameters"];
+    let known = FIRST.iter().filter_map(|k| f.get(*k).map(|v| (k.to_string(), v.clone())));
+    let rest = f.iter().filter(|(k, _)| !FIRST.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone()));
+    let f: Map<String, Value> = known.chain(rest).filter(|(_, v)| !v.is_null()).collect();
     Ok(if o.contains_key("function") {
         let mut t = o.clone();
         t.insert("function".into(), Value::Object(f));
@@ -938,6 +943,9 @@ mod tests {
         let mut req2 = req.clone();
         req2["chat_template_kwargs"] = json!({"reasoning_effort": "medium"});
         assert!(prepare(&cfg(), &req2).unwrap().prompt.starts_with("[gMASK]<sop><|system|>Reasoning Effort: Max<|system|>"));
+        let mut order = req.clone();
+        order["tools"][0]["function"] = serde_json::from_str(r#"{"parameters": {"type": "object"}, "description": "d", "name": "f"}"#).unwrap();
+        assert!(prepare(&cfg(), &order).unwrap().prompt.contains("<tools>\n{\"name\": \"f\", \"description\": \"d\", \"parameters\": {\"type\": \"object\"}}\n</tools>"));
         let mut bad = req.clone();
         bad["messages"][2]["tool_calls"][0]["function"]["arguments"] = json!("[1]");
         assert!(prepare(&cfg(), &bad).is_err());
