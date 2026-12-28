@@ -27,6 +27,28 @@ base's own notes are in `docs/upstream/`; where they differ from this page, this
    conversation's cache. Idle conversations move to SSD when memory runs short and come back in about a second. The chat template is ported to Rust and compared with the original on 3,107 conversations: the same
    tokens in all of them. 3,000 parsing cases for reasoning and tool calls also match.
 
+10. **Images**, described below.
+
+## Images
+A picture goes through GLM-5.4's own image encoder (24 layers, 1.3 GB), which turns every 28 x 28 pixels into one row of 6,144 numbers. In
+the language model such a row takes the place of a token's embedding.
+- **The encoder** (`tools/vision/encoder.py`) is a small PyTorch process in a container without network on the first worker, reached over a
+  pipe. The front end starts it for the first picture (about 3 s) and ends it after 5 minutes without one. It computes in 32-bit from the
+  16-bit weights: in 16-bit, the rows of a detailed screenshot come out 18 % off, in 32-bit 0.003 %.
+- **The front end** (`frontend/src/vision.rs`) keeps the encoded rows in a file on rank 0 named by the picture's hash, so the same
+  picture is encoded once however often an agent sends it again. In the prompt's text the picture is a short marker with that hash. Follow-ups
+  are found by comparing text, so they work with pictures as they do without.
+- **The engine** (`engine/server/image.h`) gives a picture's rows ids of their own, made from the hash. Reuse of the cache, forks and the SSD tier
+  compare those like any other token.
+- **Positions.** GLM-5.4 gives every token three positions (time, height, width). They are equal for text; a picture's rows get their place in the
+  grid. The text after a picture continues from its longer side, not from its number of rows, so from there on a token's position for the
+  rotation differs from its place in the cache. The kernels take the two separately (`rr` and `pos` in `engine/attn`).
+- **The rows enter on rank 0** through the exchange that already gathers the embeddings from the four Sparks, so nothing extra is sent.
+
+Checks: the encoder against transformers' and against a 64-bit run; pictures with known answers (shapes, a table of 32 numbers, an
+order form, a column of digits, two pictures in order); a table in the middle of a 10,000-token prompt; a 3,000 x 2,400 picture; the same answer after a
+conversation with a picture went to SSD and back. Text answers are the same, letter for letter, as before images were added.
+
 ## Checks against the original
 The next token was compared with a PyTorch reference (32-bit, computed from the same checkpoint) on 2,304 positions of a well-known text:
 

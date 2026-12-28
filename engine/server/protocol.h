@@ -14,7 +14,8 @@ constexpr const char* kDefaultSocket = "/tmp/glm54-engine.sock";
 enum MsgType : uint16_t {
   // front-end -> rank 0
   kHello = 0x01,    // HelloFe
-  kSubmit = 0x02,   // SubmitHeader, uint32 stop_ids[n_stop_ids], uint32 prompt[n_prompt]
+  kSubmit = 0x02,   // SubmitHeader, uint32 stop_ids[n_stop_ids], uint32 prompt[n_prompt],
+                    //   with kFlagImages: uint32 n, ImageSpan[n] (image.h)
   kCancel = 0x03,   // Cancel
   kRelease = 0x04,  // Release
   // rank 0 -> front-end
@@ -38,6 +39,7 @@ enum SubmitFlags : uint32_t {
   kFlagSeed = 1,      // use SubmitHeader::seed
   kFlagKeep = 2,      // keep the session's state after DONE
   kFlagLogprobs = 4,  // send logprobs in TOKENS
+  kFlagImages = 8,    // image spans follow the prompt
 };
 
 struct SubmitHeader {

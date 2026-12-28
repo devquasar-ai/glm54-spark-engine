@@ -51,7 +51,9 @@ enum : int32_t {
   kCmdUnspill = 5,  // and back from them
   kCmdKeep = 6,     // a planned stop: the disk tier synced and indexed with generation gen (Disk::keep)
 };
-enum : uint32_t { kPfSample = 1 };
+// kPfImages: the rows' (t, h, w) positions, int32 [rows][3], follow the tokens as a second payload (the image rows themselves are
+// rank 0's alone: the embedding's all-gather carries them)
+enum : uint32_t { kPfSample = 1, kPfImages = 2 };
 enum : uint32_t { kBatchSpec = 1 };  // kCmdBatch's flags: spec_loop (the BatchEntry's drafts and gates)
 struct Cmd {
   int32_t op = kCmdStop;
@@ -87,6 +89,7 @@ constexpr uint32_t kCtlPause = 1u << 31;
 struct BatchEntry {
   int32_t slot = 0;
   int32_t pos0 = 0, token = 0;
+  int32_t delta = 0;    // Batch::delta: 0, or less after an image
   int32_t max_new = 0;  // tokens to sample (the loop may compute one more position)
   int32_t limit = 0;    // positions below this may be computed (the session's pages)
   int32_t n_stop = 0;

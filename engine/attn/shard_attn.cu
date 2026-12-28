@@ -98,6 +98,7 @@ struct ShardArgs {
   const uint16_t *q_lat, *q;
   const int *pos, *slot;
   const uint32_t* rope;
+  const int* rr;
   ShardCache a, w;
   const uint32_t* keys;
   const int* n;
@@ -128,7 +129,7 @@ __global__ void __launch_bounds__(128) k_shard(ShardArgs a) {
     const int h = i / (kKvLora / 8), c = (i % (kKvLora / 8)) * 8;
     *reinterpret_cast<uint4*>(qs + h * kRowS + c) = *reinterpret_cast<const uint4*>(ql + h * kKvLora + c);
   }
-  const uint32_t* cs = a.rope + (size_t)a.pos[r] * (kRope / 2);
+  const uint32_t* cs = a.rope + (size_t)a.rr[r] * (kRope / 2);
   for (int i = threadIdx.x; i < kHeads * 32; i += 128) {
     const int h = i / 32, pi = i % 32;
     const uint32_t v =
@@ -361,7 +362,7 @@ void shard_keys(const int* topk, const int* pos, int rows, int rank, bool window
 }
 void shard_attn(const uint16_t* q_lat, const uint16_t* q, const int* pos, const int* slot, const uint32_t* rope, bool q4,
                 ShardCache a, ShardCache window, const uint32_t* keys, const int* n, int rows, ShardScratch sc, uint16_t* v,
-                float* ml, cudaStream_t s, bool pdl) {
+                float* ml, cudaStream_t s, bool pdl, const int* rr) {
   static bool once = [] {
     CUDA_CHECK(cudaFuncSetAttribute(k_shard<true>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int)kSmem));
     CUDA_CHECK(cudaFuncSetAttribute(k_shard<false>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int)kSmem));
@@ -369,7 +370,7 @@ void shard_attn(const uint16_t* q_lat, const uint16_t* q, const int* pos, const 
   }();
   (void)once;
   if (sc.splits < 1 || !sc.o || !sc.ml) die("shard_attn: %d splits", sc.splits);
-  const ShardArgs g{q_lat, q, pos, slot, rope, a, window, keys, n, sc.splits, sc.own_heads ? 1 : kTP, sc.o, sc.ml};
+  const ShardArgs g{q_lat, q, pos, slot, rope, rr ? rr : pos, a, window, keys, n, sc.splits, sc.own_heads ? 1 : kTP, sc.o, sc.ml};
   launch(q4 ? k_shard<true> : k_shard<false>, dim3(sc.splits, rows * g.groups), dim3(128), kSmem, s, pdl, g);
   launch(k_shard_combine, dim3(rows * g.groups, kHeads), dim3(kKvLora / 4), 0, s, pdl, (const float*)sc.o, (const float*)sc.ml,
          sc.splits, g.groups, rows, v, ml);

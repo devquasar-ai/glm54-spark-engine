@@ -3,6 +3,8 @@
 #   an OpenAI-compatible server on port ${PORT:-8000}; logs and binaries in ~/glm54-run
 # Settings: ADDRS (addresses to listen on), PORT, MAX_CTX (positions a session may reach), KEY_FILE (an API key file),
 #   DISK_GIB (idle sessions move to SSD, this much on each Spark: 64; 0: they are dropped),
+#   IMAGES (1: take images, when the encoder is installed on a worker: docs/HOW-IT-WORKS.md, "Images"; 0: a note in their place),
+#   VISION_HOST (that worker: the first), VISION_IMAGE (a Docker image with PyTorch and Pillow), MAX_IMAGE_TOKENS (4096),
 #   ENGINE_ARGS (more of glm54_rank's options). The workers and the addresses come from ~/glm54-run/fleet.conf.
 set -u
 D=$HOME/glm54-run; cd "$D" || exit 1
@@ -12,6 +14,15 @@ mapfile -t W < <(sed -n 's/^RANK[1-3]_SSH=//p' fleet.conf)
 SSH=(ssh -n -o BatchMode=yes -o ConnectTimeout=10)
 ARGS="--mode serve --fleet fleet.conf --weights $D/weights/rank%d.glw --max-ctx $MAX_CTX --disk-dir $D/spill --disk-gib $DISK_GIB
       --disk-rank0-gib $DISK_GIB --margin-gib 4 --worker-margin-gib 4 --min-free-gib 5 ${ENGINE_ARGS:-}"
+V=${VISION_HOST:-${W[0]}}; VISION_IMAGE=${VISION_IMAGE:-vllm-glm54:latest}; VA=()
+vision() {  # the front end's options for images, in VA; none when the encoder is not there
+  [ "${IMAGES:-1}" = 1 ] || return
+  "${SSH[@]}" $V "[ -s ~/glm54-run/vision/vision.safetensors ] && [ -s ~/glm54-run/vision/encoder.py ] && docker image inspect $VISION_IMAGE" > /dev/null 2>&1 ||
+    { echo "no image encoder on $V: images become a note"; return; }
+  VA=(--image-dir "$D/images" --vision-cmd "exec ssh -T -o BatchMode=yes -o ConnectTimeout=10 $V 'exec docker run --rm -i --gpus all --network none \
+    --memory 3g -v ~/glm54-run/vision:/v:ro -e PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
+    -e MAX_IMAGE_TOKENS=${MAX_IMAGE_TOKENS:-4096} --entrypoint python3 $VISION_IMAGE -u /v/encoder.py /v/vision.safetensors'")
+}
 up() { curl -s -m 3 -o /dev/null "http://127.0.0.1:$PORT/health" -w '%{http_code}' | grep -q 200; }
 running() { pgrep -x glm54_rank > /dev/null; }
 case "${1:-}" in
@@ -28,11 +39,12 @@ case "${1:-}" in
       "${SSH[@]}" $h "cd $D && echo 1000 > /proc/self/oom_score_adj; setsid nohup ./glm54_rank --rank $r $(echo $ARGS) > serve.log 2>&1 < /dev/null &"
       r=$((r + 1))
     done
-    (echo 1000 > /proc/self/oom_score_adj; exec setsid nohup ./glm54_rank --rank 0 --socket "$SOCK" $ARGS) > serve.log 2>&1 < /dev/null &
+    (echo 1000 > /proc/self/oom_score_adj; exec setsid nohup ./glm54_rank --rank 0 --socket "$SOCK" --image-dir "$D/images" $ARGS) > serve.log 2>&1 < /dev/null &
     for i in $(seq 120); do [ -S "$SOCK" ] && break; sleep 1; running || break; done
     [ -S "$SOCK" ] || { echo "the engine did not start:"; tail -5 serve.log; "$0" stop; exit 1; }
+    vision
     setsid nohup ./glm54front serve $(printf -- "--listen %s:$PORT " $ADDRS) --engine-socket "$SOCK" --tokenizer "$D/tokenizer.json" \
-      ${KEY_FILE:+--api-key-file "$KEY_FILE"} --max-tokens 65536 --short-effort low > front.log 2>&1 < /dev/null &
+      ${KEY_FILE:+--api-key-file "$KEY_FILE"} --max-tokens 65536 --short-effort low "${VA[@]}" > front.log 2>&1 < /dev/null &
     for i in $(seq 20); do up && break; sleep 0.5; done
     up && echo "serving: $(printf "http://%s:$PORT/v1 " $ADDRS)" || { echo "the front end did not start:"; tail -5 front.log; exit 1; } ;;
   stop)

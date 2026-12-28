@@ -54,7 +54,7 @@ void Model::Impl::drafts(int R, int nsess, int passes, uint32_t flags, Sink* sin
   mtp_project(R, hfin, xn, m_x12, m_h);
   if (flags & kFlagDump) dump_rows(sink, kMtpLayer, "x", m_pos, R, m_h, kEmbRow);  // the layer's input
   ::glm::rmsnorm(m_h, kDim, lw[kMtpLayer].attn_norm, ::glm::kNormEps, kDim, m_xn, kDim, R, st, P);
-  layer(kMtpPass, R, m_pos, in_d->slot, m_h, m_xn, m_keys, m_nk, nullptr, nullptr, mtp.head_norm, true, sink, flags);
+  layer(kMtpPass, R, m_pos, in_d->rr, in_d->slot, m_h, m_xn, m_keys, m_nk, nullptr, nullptr, mtp.head_norm, true, sink, flags);
   if (flags & (kFlagMtpLogits | kFlagMtpAll)) {  // eager: every row's head (the golden format's mtp/ rows)
     ::glm::GemvSeg s;
     s = head.seg(logits, kVocabRank);
@@ -67,17 +67,17 @@ void Model::Impl::drafts(int R, int nsess, int passes, uint32_t flags, Sink* sin
     }
   }
   // the chain: a row a session, from its chain row
-  ops::mtp_select(in_d, m_sel, nsess, m_pos, m_h, m_xn, m_topk, c_h, c_xn, c_topk, c_pos, c_slot, st, P);
+  ops::mtp_select(in_d, m_sel, nsess, m_pos, m_h, m_xn, m_topk, c_h, c_xn, c_topk, c_pos, c_slot, c_rr, st, P);
   ops::pick_keys(m_sel, m_keys, m_nk, c_keys, c_nk, nsess, st, P);
   for (int k = 0; k < passes; ++k) {
     if (k > 0) {
       embed_rows(c_tok, c_pos, nsess, true, hfin);
       mtp_project(nsess, hfin, c_h, m_x12, c_h);
       ::glm::rmsnorm(c_h, kDim, lw[kMtpLayer].attn_norm, ::glm::kNormEps, kDim, c_xn, kDim, nsess, st, P);
-      layer(kMtpPass, nsess, c_pos, c_slot, c_h, c_xn, c_keys, c_nk, nullptr, nullptr, mtp.head_norm, false, nullptr, 0);
+      layer(kMtpPass, nsess, c_pos, c_rr, c_slot, c_h, c_xn, c_keys, c_nk, nullptr, nullptr, mtp.head_norm, false, nullptr, 0);
     }
     mtp_top1(nsess, c_xn);
-    ops::mtp_next(m_best, nsess, c_tok, c_pos, m_draft + (size_t)k * kMaxSess, st, P);
+    ops::mtp_next(m_best, nsess, c_tok, c_pos, c_rr, m_draft + (size_t)k * kMaxSess, st, P);
     mark(kKMtp, kMtpLayer);
   }
   if (publish) ops::publish(out_h, in_d, m_draft, m_acc, passes, nsess, st, P);
@@ -96,7 +96,7 @@ void Model::mtp_forced(int slot, int pos0, int R, const int32_t* next, const uin
   ops::StepIn in{};
   for (int r = 0; r < kMaxRows; ++r) {
     const int q = std::min(r, R - 1);
-    in.tokens[r] = r >= 1 && r < R ? next[r - 1] : 0, in.pos[r] = pos0 + q, in.slot[r] = slot, in.sess[r] = 0;
+    in.tokens[r] = r >= 1 && r < R ? next[r - 1] : 0, in.pos[r] = in.rr[r] = pos0 + q, in.slot[r] = slot, in.sess[r] = 0;
   }
   in.rows = R, in.nsess = 1, in.spec = 0;
   int32_t fbh[kMaxRows] = {};

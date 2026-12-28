@@ -1,6 +1,7 @@
 // Model::Impl, shared by the model's translation units: model.cu (binding, the decode step, launch and wait),
 // prefill.cu (chunks), mtp.cu (the MTP layer's fill and draft passes), synth.cu (synthetic weights).
 #pragma once
+#include <array>
 #include <algorithm>
 #include <cstring>
 #include <map>
@@ -184,7 +185,7 @@ struct Model::Impl {
   // shared), tokens, positions, slots
   uint16_t *c_h, *c_xn;
   int* c_topk;
-  int32_t *c_tok, *c_pos, *c_slot;
+  int32_t *c_tok, *c_pos, *c_slot, *c_rr;
 
   // step inputs and results
   ops::StepIn *in_h, *in_d;
@@ -234,6 +235,7 @@ struct Model::Impl {
   // MTP pending rows: per slot, the last prefilled row's final hidden waits for the token after it
   uint16_t* m_pend = nullptr;  // [slots][6144]
   std::vector<int> pend_pos;   // per slot: that row's position, -1: none
+  std::vector<std::array<int32_t, 3>> pend_c;  // and its (t, h, w) for the RoPE
 
   // prefill
   struct Pre;
@@ -263,7 +265,7 @@ struct Model::Impl {
   // output and xn the next layer's normed input (or the final norm's / the MTP head norm's output)
   // i: the pass (config.h pass_at). kk, nn: the rows' keys, written when the layer runs its indexer (then also with the
   // loop window into wk, wn if given), else read
-  void layer(int i, int R, const int32_t* pos, const int32_t* slot, uint16_t* h_, uint16_t* xn_, uint32_t* kk, int* nn,
+  void layer(int i, int R, const int32_t* pos, const int32_t* rr, const int32_t* slot, uint16_t* h_, uint16_t* xn_, uint32_t* kk, int* nn,
              uint32_t* wk, int* wn, const uint16_t* next_norm, bool index_on, Sink* sink, uint32_t flags);
   void forward(int R, uint32_t flags, Sink* sink);
   cudaGraphExec_t graph(int R);
@@ -287,12 +289,13 @@ struct Model::Impl {
   void mtp_project(int n, const uint16_t* e, const uint16_t* hid, uint16_t* x12, uint16_t* out);
   // prefill: the MTP cache entries of rows t in [t0, t1) of a chunk at a (embedding rows of tokens t + 1 in emb at
   // row t + 1 - a; hidden rows of the main model's final output at row t - a, or the slot's pending row)
-  void mtp_fill(int slot, int a, int M);
+  void mtp_fill(int slot, int a, int M, bool images);
 
   // ---- prefill (prefill.cu) ----
   void prefill_alloc();
-  uint64_t prefill(int slot, int a, int M, const int32_t* tokens, const Sampling* sp, uint32_t flags, Sink* sink);
-  void prefill_chunk(int slot, int a, int M, const int32_t* tokens, bool last, uint32_t flags, Sink* sink);
+  uint64_t prefill(int slot, int a, int M, const int32_t* tokens, const Sampling* sp, uint32_t flags, Sink* sink,
+                   const ImageRows* im = nullptr);
+  void prefill_chunk(int slot, int a, int M, const int32_t* tokens, bool last, uint32_t flags, Sink* sink, const ImageRows& im);
 };
 
 }  // namespace glm::model

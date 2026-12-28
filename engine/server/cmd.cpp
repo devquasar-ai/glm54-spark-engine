@@ -123,7 +123,7 @@ std::vector<BatchEnd> batch_loop(model::Model& m, const std::vector<BatchEntry>&
       }
       const int r = b.R++;
       b.tokens[r] = j == 0 ? e[k].token : -1 - last_row[k];  // the step before holds its row
-      b.pos[r] = e[k].pos0 + j, b.slot[r] = e[k].slot, b.sess[r] = r, b.sp[r] = e[k].sp;
+      b.pos[r] = e[k].pos0 + j, b.slot[r] = e[k].slot, b.sess[r] = r, b.sp[r] = e[k].sp, b.delta[r] = e[k].delta;
       s.ent[r] = k;
       last_row[k] = r;
       ++launched[k];
@@ -253,7 +253,7 @@ std::vector<BatchEnd> spec_loop(model::Model& m, const std::vector<BatchEntry>& 
       first[ns] = b.R, kk[ns] = kj, ent[ns] = k, looked[ns] = lk;
       for (int r = 0; r <= kj; ++r) {
         b.tokens[b.R] = r == 0 ? x[k] : D[k][r - 1];
-        b.pos[b.R] = pos[k] + r, b.slot[b.R] = e[k].slot, b.sess[b.R] = ns;
+        b.pos[b.R] = pos[k] + r, b.slot[b.R] = e[k].slot, b.sess[b.R] = ns, b.delta[b.R] = e[k].delta;
         ++b.R;
       }
       b.sp[ns++] = e[k].sp;
@@ -317,7 +317,7 @@ std::vector<BatchEnd> spec_loop(model::Model& m, const std::vector<BatchEntry>& 
     b.spec = 1, b.passes = 1;
     for (const int k : feed) {
       const int r = b.R++;
-      b.tokens[r] = last[k], b.pos[r] = fpos[k], b.slot[r] = e[k].slot, b.sess[r] = r, b.sp[r] = e[k].sp;
+      b.tokens[r] = last[k], b.pos[r] = fpos[k], b.slot[r] = e[k].slot, b.sess[r] = r, b.sp[r] = e[k].sp, b.delta[r] = e[k].delta;
     }
     b.nsess = b.R;
     wd.started = now_s();
@@ -339,8 +339,12 @@ void follow(model::Model& m, comm::Ring& ring, Watchdog& wd, Disk* disk, uint64_
     if (c.op == kCmdPrefill) {
       std::vector<int32_t> t(c.n);
       bcast_payload(ring, t.data(), t.size() * 4, rank);
+      std::vector<int32_t> c3((c.flags & kPfImages) ? (size_t)c.rows * 3 : 0);
+      if (!c3.empty()) bcast_payload(ring, c3.data(), c3.size() * 4, rank);
+      const model::ImageRows im{c3.data(), nullptr};
       wd.started = now_s();
-      const uint64_t k = m.prefill(c.slot, c.pos0, c.rows, t.data(), (c.flags & kPfSample) ? &c.sp : nullptr);
+      const uint64_t k = m.prefill(c.slot, c.pos0, c.rows, t.data(), (c.flags & kPfSample) ? &c.sp : nullptr, 0, nullptr,
+                                   c3.empty() ? nullptr : &im);
       if (k != ~0ull) m.wait(k);
       m.drain();
       wd.started = 0;

@@ -56,7 +56,7 @@ struct ShardScratch {
 };
 void shard_attn(const uint16_t* q_lat, const uint16_t* qr, const int* pos, const int* slot, const uint32_t* rope, bool q4,
                 ShardCache a, ShardCache window, const uint32_t* keys, const int* n, int rows, ShardScratch sc, uint16_t* v,
-                float* ml, cudaStream_t s, bool pdl = false);
+                float* ml, cudaStream_t s, bool pdl = false, const int* rr = nullptr);  // rr: as PrepArgs::rr
 
 // After the all-to-all: v [4][rows][16][512], ml [4][rows][16][2] (by source rank) -> out bf16 [rows][16][512]
 void shard_merge(const uint16_t* v, const float* ml, int rows, uint16_t* out, cudaStream_t s, bool pdl = false);

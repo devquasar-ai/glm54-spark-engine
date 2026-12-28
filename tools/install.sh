@@ -21,4 +21,6 @@ for t in "${T[@]}"; do
   for i in "${p[@]}"; do wait "$i"; done
 done
 for h in "${W[@]}"; do scp -q "$D/fleet.conf" "$h:glm54-run/"; done
+# the image encoder, on the first worker (its weights: docs/SETUP.md, "Images")
+ssh -n "${W[0]}" 'mkdir -p ~/glm54-run/vision' && scp -q tools/vision/encoder.py "${W[0]}:glm54-run/vision/"
 install tools/glm54.sh tools/run54.sh "$D/"; echo "installed on the four Sparks"

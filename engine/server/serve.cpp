@@ -55,6 +55,7 @@
 #include <vector>
 
 #include "common/check.h"
+#include "server/image.h"
 #include "server/keepfile.h"
 #include "server/lookup.h"
 #include "server/protocol.h"
@@ -114,6 +115,7 @@ struct Request {
   ConnP conn;
   fe::SubmitHeader h{};
   std::vector<int32_t> stop, prompt;
+  std::vector<ImageSpan> images;
   double t_recv = 0;
 };
 
@@ -236,7 +238,17 @@ class Io {
       Request& r = e.rq;
       if (p.size() < sizeof r.h) return false;
       std::memcpy(&r.h, p.data(), sizeof r.h);
-      if (p.size() != sizeof r.h + 4 * (size_t(r.h.n_stop_ids) + r.h.n_prompt)) return false;
+      size_t want = sizeof r.h + 4 * (size_t(r.h.n_stop_ids) + r.h.n_prompt);
+      if (r.h.flags & fe::kFlagImages) {
+        uint32_t n = 0;
+        if (p.size() < want + 4) return false;
+        std::memcpy(&n, p.data() + want, 4);
+        if (n > r.h.n_prompt || p.size() != want + 4 + n * sizeof(ImageSpan)) return false;
+        r.images.resize(n);
+        if (n) std::memcpy(r.images.data(), p.data() + want + 4, n * sizeof(ImageSpan));
+        want = p.size();
+      }
+      if (p.size() != want) return false;
       r.stop.resize(r.h.n_stop_ids);
       r.prompt.resize(r.h.n_prompt);
       const char* a = p.data() + sizeof r.h;
@@ -443,7 +455,7 @@ class Server {
       s.disk.resize(np);
       for (int32_t& p : s.disk) p = r.get<int32_t>();
       bool ok = r.ok && id && !sess_.count(id);
-      for (const int32_t t : s.hist) ok = ok && t >= 0 && t < model::kVocabUsed;
+      for (const int32_t t : s.hist) ok = ok && t >= 0 && (t < model::kVocabUsed || t >= model::kImageId);
       for (const int32_t p : s.disk) ok = ok && p >= 0 && p < (int)down_.size() && down_[p] == 0;
       if (!ok) continue;
       if (wall - s.t_used > o_.keep_age_s) {
@@ -694,6 +706,10 @@ class Server {
       if (err.empty() && (t < 0 || t >= model::kVocabUsed)) err = "token id out of range";
     for (const int32_t t : f.rq.stop)
       if (err.empty() && (t < 0 || t >= model::kVocabUsed)) err = "stop id out of range";
+    if (err.empty() && !f.rq.images.empty()) {
+      if (o_.image_dir.empty()) err = "this engine was started without images";
+      else err = place_images(f.rq.images, f.rq.prompt);
+    }
     if (!err.empty() || Io::cancelled(f.rq)) {
       done(f.rq, err.empty() ? fe::kCancelled : fe::kError, 0, 0, f.t_start, 0, err);
       return Io::forget(f.rq);
@@ -785,6 +801,16 @@ class Server {
       c.op = kCmdPrefill;
       c.slot = S.page, c.pos0 = pos, c.rows = R, c.n = R;
       c.flags = last ? kPfSample : 0;
+      std::vector<int32_t> c3;
+      std::vector<uint16_t> rows;
+      if (!f.rq.images.empty() && pos + R > (int)f.rq.images[0].start) {
+        if (!read_image_rows(o_.image_dir, f.rq.images, pos, R, rows)) {
+          finish(f, fe::kError, "an encoded image is missing");
+          return kGoDone;
+        }
+        c3 = image_positions(f.rq.images, pos, R);
+        c.flags |= kPfImages;
+      }
       c.sp = f.sp;
       if (pos == q) {
         c.n_ops = (int)v.size();
@@ -793,8 +819,10 @@ class Server {
       issue(c);
       std::vector<int32_t> t(prompt.begin() + pos, prompt.begin() + pos + R);
       bcast_payload(ring_, t.data(), t.size() * 4, 0);
+      if (!c3.empty()) bcast_payload(ring_, c3.data(), c3.size() * 4, 0);
+      const model::ImageRows im{c3.data(), rows.data()};
       wd_.started = now_s();
-      const uint64_t k = m_.prefill(S.page, pos, R, t.data(), last ? &f.sp : nullptr);
+      const uint64_t k = m_.prefill(S.page, pos, R, t.data(), last ? &f.sp : nullptr, 0, nullptr, c3.empty() ? nullptr : &im);
       if (k != ~0ull) first = m_.wait(k);
       m_.drain();
       wd_.started = 0;
@@ -856,6 +884,7 @@ class Server {
       const Session& S = sess_.at(f.rq.h.session_id);
       BatchEntry& x = e[k];
       x.slot = S.page, x.pos0 = (int)S.hist.size(), x.token = f.out.back();
+      x.delta = image_delta(f.rq.images);
       const int left = (int)f.rq.h.max_new_tokens - (int)f.out.size();
       x.max_new = turns ? std::min(left, o_.slice) : left;
       x.limit = std::min(S.npages * P_, cap_);

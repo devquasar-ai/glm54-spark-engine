@@ -63,6 +63,7 @@ struct ScoreArgs {
   const int* pos;
   const int* slot;
   const uint32_t* rope;
+  const int* rr;
   IdxCache ik;
   int lo, hi, rows;
   bool decode;  // groups by session (rows <= 16); else consecutive groups of RG (one session)
@@ -168,7 +169,7 @@ __global__ void __launch_bounds__(score_threads<RG, FP8K>()) k_score(ScoreArgs a
       const uint16_t* src = a.q + ((size_t)(ra + rr) * kIdxHeads + h) * kIdxDim;
       const uint32_t v = *reinterpret_cast<const uint32_t*>(src + 2 * pi);
       float lo, hi;
-      rope_pair(bf2f(v), bf2f_hi(v), a.rope[(size_t)a.pos[ra + rr] * 32 + pi], lo, hi);
+      rope_pair(bf2f(v), bf2f_hi(v), a.rope[(size_t)a.rr[ra + rr] * 32 + pi], lo, hi);
       v0 = f2bf(lo);
       v1 = f2bf(hi);
       pv = *reinterpret_cast<const uint32_t*>(src + 64 + 2 * pi);
@@ -1104,10 +1105,11 @@ void index_score_config(int cfg) { g_score_ld = cfg; }
 void index_candidate_cap(int cap) { g_cand_cap = cap < 0 ? 0 : cap > kCand ? kCand : cap; }
 
 void index_select(const IdxQuery& q, const int* pos, const int* slot, int rows, const uint32_t* rope, IdxCache ik,
-                  int lo, int hi, IdxScratch sc, int* topk, uint32_t* cand_key, cudaStream_t s, bool pdl) {
+                  int lo, int hi, IdxScratch sc, int* topk, uint32_t* cand_key, cudaStream_t s, bool pdl, const int* rr) {
+  if (!rr) rr = pos;
   if (sc.ld % kScoreChunk || sc.ld > (size_t)kMaxSelChunks * kSelChunk) die("index_select: ld %zu", sc.ld);
   if (ik.fp8 && !ik.ks) die("index_select: FP8 keys without scales");
-  ScoreArgs a{q.q, q.w, pos, slot, rope, ik, lo, hi, rows, rows <= kMaxRows, sc.scores, sc.ld, sc.work};
+  ScoreArgs a{q.q, q.w, pos, slot, rope, rr, ik, lo, hi, rows, rows <= kMaxRows, sc.scores, sc.ld, sc.work};
   const int gx = (int)(sc.ld / kScoreChunk);
   // decode: grid.y = rows (a CTA per group start); groups of up to 8 rows (1 for a single row, 2, 4)
   if (a.decode) {
@@ -1118,7 +1120,7 @@ void index_select(const IdxQuery& q, const int* pos, const int* slot, int rows, 
     else if (rg == 4) LS(4);
     else LS(8);
   } else {  // prefill: staged queries, then 256 keys x 256 rows a CTA
-    launch(k_q_stage, dim3(rows), dim3(256), 0, s, pdl, q.q, q.w, pos, rope, sc.work);
+    launch(k_q_stage, dim3(rows), dim3(256), 0, s, pdl, q.q, q.w, rr, rope, sc.work);
     const dim3 grid((unsigned)(sc.ld / kPfKeys), (unsigned)((rows + kPfRows - 1) / kPfRows));
     if (ik.fp8) launch(k_score_pf<true>, grid, dim3(256), 0, s, pdl, a, (const uint32_t*)sc.work);
     else launch(k_score_pf<false>, grid, dim3(256), 0, s, pdl, a, (const uint32_t*)sc.work);

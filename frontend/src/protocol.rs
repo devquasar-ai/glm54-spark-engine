@@ -25,6 +25,7 @@ pub const T_DONE: u16 = 0x83;
 pub const FLAG_SEED: u32 = 1;
 pub const FLAG_KEEP: u32 = 2;
 pub const FLAG_LOGPROBS: u32 = 4;
+pub const FLAG_IMAGES: u32 = 8;
 
 pub const TOK_LOGPROBS: u32 = 1;
 pub const TOK_TOP: u32 = 2;
@@ -65,6 +66,8 @@ pub struct Submit {
     pub prefix_hint: u32,
     pub stop_ids: Vec<u32>,
     pub prompt: Vec<u32>,
+    /// With FLAG_IMAGES: the first id of each image's span, and the image.
+    pub images: Vec<(u32, crate::vision::Image)>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -164,6 +167,12 @@ impl Frame {
                 w.u32(s.flags).u32(s.n_top_logprobs).u32(s.prefix_hint);
                 w.u32(s.stop_ids.len() as u32).u32(s.prompt.len() as u32).u32(0);
                 w.u32s(&s.stop_ids).u32s(&s.prompt);
+                if s.flags & FLAG_IMAGES != 0 {
+                    w.u32(s.images.len() as u32);
+                    for (start, im) in &s.images {
+                        w.u32(*start).u32(im.h).u32(im.w).u32(0).u64(im.hash);
+                    }
+                }
                 w.finish()
             }
             Frame::Cancel { req_id } => {
@@ -236,6 +245,13 @@ impl Frame {
                 r.u32()?;
                 let stop_ids = r.u32s(n_stop)?;
                 let prompt = r.u32s(n_prompt)?;
+                let mut images = Vec::new();
+                if flags & FLAG_IMAGES != 0 {
+                    for _ in 0..r.u32()? {
+                        let (start, h, w, _) = (r.u32()?, r.u32()?, r.u32()?, r.u32()?);
+                        images.push((start, crate::vision::Image { hash: r.u64()?, h, w }));
+                    }
+                }
                 Frame::Submit(Submit {
                     req_id,
                     session_id,
@@ -250,6 +266,7 @@ impl Frame {
                     prefix_hint,
                     stop_ids,
                     prompt,
+                    images,
                 })
             }
             T_CANCEL => Frame::Cancel { req_id: r.u64()? },
@@ -368,6 +385,7 @@ mod tests {
             prefix_hint: 5,
             stop_ids: vec![1],
             prompt: vec![0, 10, 20],
+            images: Vec::new(),
         };
         let b = Frame::Submit(s.clone()).encode();
         assert_eq!(b.len(), 8 + 72 + 4 + 12); // header, SubmitHeader, stop id, prompt

@@ -9,6 +9,8 @@
 
 namespace srv {
 
+constexpr int32_t kLookIds = 0x40000000;  // model::kImageId: ids from here on are image rows
+
 class Lookup {
  public:
   static constexpr int kGram = 4, kBits = 19;  // a match is at least kGram tokens
@@ -30,7 +32,8 @@ class Lookup {
     while (l < 32 && (size_t)l < j && t[j - 1 - l] == t[n - 1 - l]) ++l;
     if (l < kGram) return 0;
     *len = l;
-    const int k = (int)std::min<size_t>(max, n - j);
+    int k = 0;  // an image's rows are no drafts
+    while (k < max && j + (size_t)k < n && t[j + (size_t)k] < kLookIds) ++k;
     std::copy(t.begin() + (std::ptrdiff_t)j, t.begin() + (std::ptrdiff_t)j + k, out);
     return k;
   }

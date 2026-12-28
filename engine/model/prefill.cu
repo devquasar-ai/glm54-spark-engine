@@ -13,6 +13,7 @@
 // layers run on two pieces of the chunk's rows, a piece's collectives on a second stream while the other piece
 // computes (prefill_chunk below); the same bits.
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <functional>
 #include <vector>
@@ -29,6 +30,8 @@ using ::glm::GemvSeg;
 struct Model::Impl::Pre {
   int cap = 0;  // rows a chunk (a multiple of 16)
   int32_t *tok = nullptr, *pos = nullptr, *slot = nullptr, *mpos = nullptr, *mslot = nullptr;
+  int32_t *c3 = nullptr, *rr = nullptr;  // images: the rows' (t, h, w), and 0, 1, 2 ...
+  uint32_t* rx = nullptr;                // their RoPE rows, the row before the chunk first
   uint16_t *emb, *eb, *h, *xn, *xg, *qr, *q, *iq, *u, *o, *hm;
   uint16_t* wscratch = nullptr;  // the NVFP4 projections dequantised for the GEMM (kGemmScratchElems bf16, 75.5 MB)
   float *iw, *part, *yr, *ys, *qa, *qb, *gl, *rw;
@@ -72,6 +75,12 @@ void Model::Impl::prefill_alloc() {
   Pre& p = *pre;
   const size_t M = p.cap = opt.prefill_rows;
   p.tok = dalloc<int32_t>(M), p.pos = dalloc<int32_t>(M), p.slot = dalloc<int32_t>(M);
+  p.c3 = dalloc<int32_t>((M + 1) * 3), p.rx = dalloc<uint32_t>((M + 1) * 32), p.rr = dalloc<int32_t>(M + 1);
+  {
+    std::vector<int32_t> v(M + 1);
+    for (size_t i = 0; i <= M; ++i) v[i] = (int32_t)i;
+    CUDA_CHECK(cudaMemcpy(p.rr, v.data(), v.size() * 4, cudaMemcpyHostToDevice));
+  }
   p.mpos = dalloc<int32_t>(M), p.mslot = dalloc<int32_t>(M);
   p.emb = dalloc<uint16_t>(M * kDim);
   p.eb = dalloc<uint16_t>((size_t)kEmbSub * kRanks * kDim);
@@ -181,16 +190,49 @@ struct Piece {
 // on every rank. A piece's x-projection and indexer-query all-gathers are short and the compute waits for them, so a
 // sublayer end (long) goes to p.cs only after the next piece's short ones ("deferred"); its wait for the compute it
 // reduces is an event on p.cs. Off (one piece, cs = st): the unpipelined chunk's launches in their order.
-void Model::Impl::prefill_chunk(int sl, int a, int M, const int32_t* tokens, bool last, uint32_t flags, Sink* sink) {
+void Model::Impl::prefill_chunk(int sl, int a, int M, const int32_t* tokens, bool last, uint32_t flags, Sink* sink, const ImageRows& im) {
   using namespace ::glm;
   Pre& p = *pre;
-  CUDA_CHECK(cudaMemcpyAsync(p.tok, tokens, (size_t)M * 4, cudaMemcpyHostToDevice, st));
+  std::vector<int32_t> ids(tokens, tokens + M);
+  for (int32_t& t : ids)
+    if (t >= kImageId) t = -1;  // embed_local: nobody's; embed_pick: rank 0's block
+  CUDA_CHECK(cudaMemcpyAsync(p.tok, ids.data(), (size_t)M * 4, cudaMemcpyHostToDevice, st));
+  // the rows' RoPE: the table's rows `pos`, or with images a small table of the chunk's own, row 1 + r for row r and row 0 for
+  // the row before the chunk (mtp_fill's pending row)
+  const uint32_t* rope = this->rope;
+  const int32_t* rr = nullptr;
+  std::array<int32_t, 3>& pc = pend_c[sl];
+  if (im.c3) {
+    std::vector<int32_t> c((size_t)(M + 1) * 3);
+    if (pend_pos[sl] == a - 1) std::copy(pc.begin(), pc.end(), c.begin());
+    std::copy(im.c3, im.c3 + (size_t)M * 3, c.begin() + 3);
+    for (const int32_t v : c)
+      if (v < 0 || v >= rope_positions) die("model: prefill at %d: a RoPE position of %d", a, v);
+    CUDA_CHECK(cudaMemcpyAsync(p.c3, c.data(), c.size() * 4, cudaMemcpyHostToDevice, st));
+    ops::rope_mix(this->rope, p.c3, M + 1, p.rx, st);
+    rope = p.rx, rr = p.rr + 1;
+  }
+  const uint16_t* irows = im.rows;
   ops::iota(p.pos, p.slot, a, sl, M, st);
   // the embedding (vocabulary-split: each rank its own rows, all-gathered by sub-chunks), kept for the MTP fill
   for (int s0 = 0; s0 < M; s0 += kEmbSub) {
     const int n = std::min(kEmbSub, M - s0);
     ops::embed_local(embed, p.tok + s0, n, rank, p.eb, st, false);
     const size_t rb = kEmbRow, ld = rb * kRanks;
+    for (int r = s0; r < s0 + n;) {  // rank 0's image rows into its block
+      int e = r;
+      while (e < s0 + n && ids[e] < 0) ++e;
+      if (e == r) {
+        ++r;
+        continue;
+      }
+      if (rank == 0) {
+        if (!irows) die("model: prefill at %d: image rows without their contents", a + r);
+        CUDA_CHECK(cudaMemcpy2DAsync(p.eb + (size_t)(r - s0) * kRanks * kDim, ld, irows, rb, rb, e - r, cudaMemcpyHostToDevice, st));
+        irows += (size_t)(e - r) * kDim;
+      }
+      r = e;
+    }
     const comm::glm::RowSeg g{p.eb + (size_t)rank * kDim, ld, p.eb, ld, rb};
     comm::glm::allgather_rows(ch, &g, 1, n, st);
     ops::embed_pick(p.eb, p.tok + s0, p.pos + s0, false, n, p.emb + (size_t)s0 * kDim, st, false);
@@ -292,7 +334,7 @@ void Model::Impl::prefill_chunk(int sl, int a, int M, const int32_t* tokens, boo
       short_coll([&](cudaStream_t s) { comm::glm::allgather_xproj(ch, xg, iw, m, full, s); });
       mark(kKAgX, l);
       PrepArgs pa;
-      pa.xg = xg, pa.xrows = xr, pa.pos = p.pos + r0, pa.rope = rope, pa.q_norm = w.q_norm, pa.kv_norm = w.kv_norm;
+      pa.xg = xg, pa.xrows = xr, pa.pos = p.pos + r0, pa.rope = rope, pa.rr = rr ? rr + r0 : nullptr, pa.q_norm = w.q_norm, pa.kv_norm = w.kv_norm;
       pa.by_row = true, pa.kv.kv = p.ent;
       if (full) pa.k_norm_w = w.k_norm_w, pa.k_norm_b = w.k_norm_b, pa.ik.k = reinterpret_cast<uint8_t*>(p.ikey);
       pa.qr = p.qr + (size_t)r0 * kQLora;
@@ -318,7 +360,7 @@ void Model::Impl::prefill_chunk(int sl, int a, int M, const int32_t* tokens, boo
           if (s0 >= dense) {
             index_select(IdxQuery{p.iq + (size_t)s0 * kIdxHeads * kIdxDim, p.iw + (size_t)s0 * kIdxHeads}, p.pos + s0,
                          p.slot + s0, n, rope, ik_of(l), 0, index_owner(rank), IdxScratch{p.scores, idx_ld, p.work}, p.cand,
-                         p.cand_key, st);
+                         p.cand_key, st, false, rr ? rr + s0 : nullptr);
             mark(kKIndex, l);
             short_coll([&](cudaStream_t s) { comm::glm::allgather_cand(ch, p.cand, p.cand_key, p.cand_all, p.cand_key_all, n, s); });
           }
@@ -354,7 +396,7 @@ void Model::Impl::prefill_chunk(int sl, int a, int M, const int32_t* tokens, boo
           ops::take_qrope(q, p.aqr, -1, n, st, false);
           mark(kKUk, l);
           shard_attn(p.aq, p.aqr, p.pos + s0, nullptr, rope, true, ShardCache{p.rep, 0, 0}, ShardCache{repw, 0, 0}, kk + s0 * K,
-                     nn + s0, n, ShardScratch{p.po, p.pml, 1, true}, p.u + (size_t)s0 * kHeads * kKvLora, p.aml, st);
+                     nn + s0, n, ShardScratch{p.po, p.pml, 1, true}, p.u + (size_t)s0 * kHeads * kKvLora, p.aml, st, false, rr ? rr + s0 : nullptr);
           mark(kKAttn, l);
           continue;
         }
@@ -373,7 +415,8 @@ void Model::Impl::prefill_chunk(int sl, int a, int M, const int32_t* tokens, boo
         });
         mark(kKAgHeads, l);
         shard_attn(p.aq, p.aqr, p.pos + s0, p.slot + s0, rope, true, shard_of(cyc == 1 ? i - kLoop : i),
-                   cyc == 1 ? shard_of(i) : ShardCache{}, kk + s0 * K, nn + s0, n, ShardScratch{p.po, p.pml, 1, false}, p.av, p.aml, st);
+                   cyc == 1 ? shard_of(i) : ShardCache{}, kk + s0 * K, nn + s0, n, ShardScratch{p.po, p.pml, 1, false}, p.av, p.aml, st,
+                   false, rr ? rr + s0 : nullptr);
         mark(kKAttn, l);
         short_coll([&](cudaStream_t s) {
           const size_t vb = (size_t)kHeads * kKvLora * 2, mb = (size_t)kHeads * 8;
@@ -457,7 +500,9 @@ void Model::Impl::prefill_chunk(int sl, int a, int M, const int32_t* tokens, boo
       gemv(p.xn + (size_t)r0 * kDim, kDim, n, kDim, &s, 1, GemvOut::kF32, 1, st);
       gather_logits(sink, logits, p.pos + r0, n, false);
     });
-  if (opt.drafts) mtp_fill(sl, a, M);
+  if (opt.drafts) mtp_fill(sl, a, M, rr != nullptr);
+  if (im.c3) std::copy(im.c3 + (size_t)(M - 1) * 3, im.c3 + (size_t)M * 3, pc.begin());
+  else pc.fill(a + M - 1);
   mark(kKMtp, kMtpLayer);
   (void)last;
 }
@@ -465,7 +510,7 @@ void Model::Impl::prefill_chunk(int sl, int a, int M, const int32_t* tokens, boo
 // The MTP cache entries of the chunk's rows whose next token is known: t in [a - 1 (a pending row), a + M - 1).
 // Row t: e = the embedding of token t + 1 (the chunk's row t + 1 - a), hid = the final hidden of row t (the pending
 // row's, saved by the chunk before, or this chunk's row t - a). The last row waits for the token after it.
-void Model::Impl::mtp_fill(int sl, int a, int M) {
+void Model::Impl::mtp_fill(int sl, int a, int M, bool images) {
   using namespace ::glm;
   Pre& p = *pre;
   const bool pend = pend_pos[sl] == a - 1 && a > 0;
@@ -495,9 +540,10 @@ void Model::Impl::mtp_fill(int sl, int a, int M) {
     index_weights(mxn, n, w.wproj, kIdxHeadsRank, p.iw + kIdxHeadsRank * rank, kIdxHeads, st);
     comm::glm::allgather_xproj(ch, p.xg, p.iw, n, true, st);
     PrepArgs pa;
-    pa.xg = p.xg, pa.xrows = kXRows, pa.pos = p.mpos, pa.rope = rope, pa.q_norm = w.q_norm, pa.by_row = true;
+    pa.xg = p.xg, pa.xrows = kXRows, pa.pos = p.mpos, pa.rope = images ? p.rx : rope, pa.q_norm = w.q_norm, pa.by_row = true;
     pa.kv_norm = w.kv_norm, pa.k_norm_w = w.k_norm_w, pa.k_norm_b = w.k_norm_b, pa.ik.k = reinterpret_cast<uint8_t*>(p.ikey);
     pa.qr = p.qr, pa.kv.kv = p.ent;
+    if (images) pa.rr = p.rr + (pend ? 0 : 1);
     attn_prep(pa, n, st);
     shard_write(p.ent, p.mpos, p.mslot, n, rank, true, shard_of(kMtpPass), st);
     shard_write_key(p.ikey, p.mpos, p.mslot, n, rank, ik_of(kMtpLayer), st);
@@ -506,7 +552,8 @@ void Model::Impl::mtp_fill(int sl, int a, int M) {
   pend_pos[sl] = a + M - 1;
 }
 
-uint64_t Model::Impl::prefill(int sl, int a, int M, const int32_t* tokens, const Sampling* sp, uint32_t flags, Sink* sink) {
+uint64_t Model::Impl::prefill(int sl, int a, int M, const int32_t* tokens, const Sampling* sp, uint32_t flags, Sink* sink,
+                               const ImageRows* imp) {
   if (!bound) die("model: prefill before bind");
   if (sl < 0 || sl >= opt.slots || a < 0 || M < 1 || a + M > opt.max_ctx - kMaxDrafts ||
       (size_t)sl * stride + a + M + opt.drafts > pool_positions())
@@ -514,16 +561,20 @@ uint64_t Model::Impl::prefill(int sl, int a, int M, const int32_t* tokens, const
   prefill_alloc();
   if (n_steps) wait(n_steps - 1);  // the steps queued before have finished with the shared buffers
   CUDA_CHECK(cudaEventRecord(ev_pf[0], st));
+  ImageRows im = imp ? *imp : ImageRows{};
+  const int rlast = im.c3 ? im.c3[(size_t)(M - 1) * 3] : a + M - 1;
   for (int c0 = 0; c0 < M; c0 += pre->cap) {
     const int m = std::min(pre->cap, M - c0);
-    prefill_chunk(sl, a + c0, m, tokens + c0, c0 + m == M, flags, sink);
+    prefill_chunk(sl, a + c0, m, tokens + c0, c0 + m == M, flags, sink, im);
+    if (im.c3) im.c3 += (size_t)m * 3;
+    if (im.rows) im.rows += (size_t)std::count_if(tokens + c0, tokens + c0 + m, [](int32_t t) { return t >= kImageId; }) * kDim;
   }
   uint64_t ret = ~0ull;
   if (sp) {  // the last row's sample, as a step of one row: the head, the sampler, the draft passes
     const uint64_t n = n_steps;
     if (n >= (uint64_t)ops::kInSlots) wait(n - ops::kInSlots);
     ops::StepIn& in = in_h[n % ops::kInSlots];
-    for (int r = 0; r < kMaxRows; ++r) in.tokens[r] = tokens[M - 1], in.pos[r] = a + M - 1, in.slot[r] = sl, in.sess[r] = 0;
+    for (int r = 0; r < kMaxRows; ++r) in.tokens[r] = tokens[M - 1], in.pos[r] = a + M - 1, in.slot[r] = sl, in.sess[r] = 0, in.rr[r] = rlast;
     for (auto& s : in.samp) s = ops::StepSamp{sp->seed, sp->temperature, sp->top_p, sp->top_k, sp->n_top};
     in.rows = 1, in.nsess = 1, in.step = (uint32_t)n;
     const int se = (int)(n % ops::kOutSlots);

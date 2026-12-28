@@ -4,7 +4,7 @@
 // Weights: --weights PATH ("%d": the rank; "fleet", the default: the fleet file's RANK<r>_WEIGHTS) with
 //   --fill-experts (routed-expert pools the file has not filled yet run synthetic: the text is meaningless, the
 //   serving is real), or --synthetic (no file). --pools N, --seed S: the synthetic pools.
-// Serving: --socket PATH (/tmp/glm54-engine.sock), --max-ctx N (262144: positions a session may reach),
+// Serving: --socket PATH (/tmp/glm54-engine.sock), --image-dir DIR (the front-end's encoded images: image.h), --max-ctx N (262144: positions a session may reach),
 //   --slots N (16: sessions a decode step, B2), --slice N (64: time-slicing's turns, B1), --chunk N (4096: rows a
 //   prefill chunk), --splits N (16: sparse attention's split-K at every row count, so that a session's tokens do
 //   not depend on the others in its steps), --name NAME (glm-5.4).
@@ -105,7 +105,7 @@ void drop_cache(const std::string& path, int rk) {
 
 struct Args {
   int rank = -1;
-  std::string fleet, mode, weights = "fleet", socket = fe::kDefaultSocket, name = "glm-5.4";
+  std::string fleet, mode, weights = "fleet", socket = fe::kDefaultSocket, name = "glm-5.4", image_dir;
   bool synthetic = false;
   int pools = 16;
   uint64_t seed = 1;
@@ -160,6 +160,7 @@ int main(int argc, char** argv) {
     else if (s == "--pools") a.pools = std::stoi(val());
     else if (s == "--seed") a.seed = std::stoull(val());
     else if (s == "--socket") a.socket = val();
+    else if (s == "--image-dir") a.image_dir = val();
     else if (s == "--name") a.name = val();
     else if (s == "--max-ctx") a.max_ctx = std::stoi(val());
     else if (s == "--page") a.page = std::stoi(val());
@@ -407,7 +408,7 @@ int main(int argc, char** argv) {
     return 0;
   }
   ServeOptions s;
-  s.socket = a.socket, s.name = a.name, s.max_ctx = a.max_ctx, s.chunk = a.chunk, s.slots = a.slots, s.slice = a.slice;
+  s.socket = a.socket, s.image_dir = a.image_dir, s.name = a.name, s.max_ctx = a.max_ctx, s.chunk = a.chunk, s.slots = a.slots, s.slice = a.slice;
   s.grow = a.grow;
   s.keep_index = a.disk_dir + "/server" + (a.disk_tag.empty() ? "" : "." + a.disk_tag) + ".index";
   s.keep_bytes = disk ? std::min<size_t>((size_t)disk->pages() * page_bytes, (size_t)(a.keep_gib * kGiB)) : 0;

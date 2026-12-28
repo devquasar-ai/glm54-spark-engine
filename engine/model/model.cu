@@ -120,7 +120,7 @@ Model::Impl::Impl(int r, const Options& opts) : rank(r), opt(opts) {
   c_xn = dalloc<uint16_t>((size_t)kMaxSess * kDim);
   c_topk = dalloc<int>((size_t)kMaxSess * ::glm::kTopK);
   c_tok = dalloc<int32_t>(kMaxSess);
-  c_pos = dalloc<int32_t>(kMaxSess);
+  c_pos = dalloc<int32_t>(kMaxSess), c_rr = dalloc<int32_t>(kMaxSess);
   c_slot = dalloc<int32_t>(kMaxSess);
 
   in_h = halloc<ops::StepIn>(ops::kInSlots);
@@ -154,7 +154,7 @@ void Model::Impl::alloc_caches() {
     c.k = dalloc<uint8_t>(P / 4 * ::glm::kIdxEntryBf16);
   }
   m_pend = dalloc<uint16_t>((size_t)opt.slots * kDim);
-  pend_pos.assign(opt.slots, -1);
+  pend_pos.assign(opt.slots, -1), pend_c.assign(opt.slots, {});
 }
 
 Model::Impl::~Impl() {
@@ -244,7 +244,7 @@ void Model::Impl::embed_rows(const int32_t* tok, const int32_t* pos, int R, bool
   ops::embed_pick(ebuf, tok, pos, zero_pos0, R, out, st, P);
 }
 
-void Model::Impl::layer(int i, int R, const int32_t* pos, const int32_t* slot, uint16_t* h_, uint16_t* xn_, uint32_t* kk,
+void Model::Impl::layer(int i, int R, const int32_t* pos, const int32_t* rr, const int32_t* slot, uint16_t* h_, uint16_t* xn_, uint32_t* kk,
                         int* nn, uint32_t* wk, int* wn, const uint16_t* next_norm, bool index_on, Sink* sink,
                         uint32_t flags) {
   using namespace ::glm;
@@ -272,7 +272,7 @@ void Model::Impl::layer(int i, int R, const int32_t* pos, const int32_t* slot, u
   mark(kKAgX, l);
   {  // the rows' entries, then this rank's own into its caches
     PrepArgs a;
-    a.xg = xg, a.xrows = xr, a.pos = pos, a.rope = rope, a.q_norm = w.q_norm, a.kv_norm = w.kv_norm, a.by_row = true;
+    a.xg = xg, a.xrows = xr, a.pos = pos, a.rope = rope, a.rr = rr, a.q_norm = w.q_norm, a.kv_norm = w.kv_norm, a.by_row = true;
     if (full) a.k_norm_w = w.k_norm_w, a.k_norm_b = w.k_norm_b, a.ik.k = reinterpret_cast<uint8_t*>(ikey);
     a.qr = qr, a.kv.kv = ent;
     attn_prep(a, R, st, P);
@@ -291,7 +291,7 @@ void Model::Impl::layer(int i, int R, const int32_t* pos, const int32_t* slot, u
     comm::glm::allgather_idxq(ch, iq, R, st, P);
     mark(kKAgQ, l);
     index_select(IdxQuery{iq, iw}, pos, slot, R, rope, ik_of(l), 0, index_owner(rank), IdxScratch{idx_scores, idx_ld, idx_work},
-                 cand, cand_key, st, P);
+                 cand, cand_key, st, P, rr);
     mark(kKIndex, l);
     comm::glm::allgather_cand(ch, cand, cand_key, cand_all, cand_key_all, R, st, P);
     index_merge_own(cand_all, cand_key_all, pos, R, rank, false, kk, nn, st, P);
@@ -314,7 +314,7 @@ void Model::Impl::layer(int i, int R, const int32_t* pos, const int32_t* slot, u
   mark(kKAgHeads, l);
   l2pf(3, i, R);
   shard_attn(qlat, aqr, pos, slot, rope, true, shard_of(again ? i - kLoop : i), again ? shard_of(i) : ShardCache{}, kk, nn, R,
-             ShardScratch{att_o, att_ml, opt.attn_splits}, av, aml, st, P);
+             ShardScratch{att_o, att_ml, opt.attn_splits}, av, aml, st, P, rr);
   mark(kKAttn, l);
   {  // the partial means and weights to the heads' ranks, merged there
     const size_t vb = (size_t)kHeads * kKvLora * 2, mb = (size_t)kHeads * 8;
@@ -445,7 +445,7 @@ void Model::Impl::forward(int R, uint32_t flags, Sink* sink) {
     const size_t g = p.cycle >= 0 ? (size_t)(p.layer - kPrelude) / 4 : 0;
     uint32_t* lk = lkeys + g * kMaxRows * ::glm::kShardMaxKeys;
     int* ln = lnk + g * kMaxRows;
-    layer(i, R, pos, slot, h, xn, p.cycle == 1 ? lk : keys, p.cycle == 1 ? ln : nk, p.cycle == 0 ? lk : nullptr,
+    layer(i, R, pos, in_d->rr, slot, h, xn, p.cycle == 1 ? lk : keys, p.cycle == 1 ? ln : nk, p.cycle == 0 ? lk : nullptr,
           p.cycle == 0 ? ln : nullptr, i + 1 < kPasses ? lw[pass_of(i + 1).layer].attn_norm : norm_w, true, sink, flags);
   }
   if (forked) join(sc), forked = false;
@@ -497,6 +497,7 @@ uint64_t Model::Impl::launch(const Batch& b, Sink* sink) {
     if (r > 0 && !same) ok &= b.sess[r] == b.sess[r - 1] + 1;
     if (same) ok &= b.slot[r] == b.slot[r - 1] && b.pos[r] == b.pos[r - 1] + 1;
     for (int q = 0; q < r; ++q) ok &= b.sess[q] == b.sess[r] || b.slot[q] != b.slot[r];
+    ok &= b.delta[r] <= 0 && b.pos[r] + b.delta[r] >= 0 && (!same || b.delta[r] == b.delta[r - 1]);
     if (!ok) die("model: row %d: position %d, slot %d, session %d", r, b.pos[r], b.slot[r], b.sess[r]);
   }
   step_nsess = b.nsess, step_passes = passes;
@@ -507,7 +508,7 @@ uint64_t Model::Impl::launch(const Batch& b, Sink* sink) {
   for (int r = 0; r < kMaxRows; ++r) {
     const int q = std::min(r, R - 1);
     in.tokens[r] = r < R ? b.tokens[r] : 0;
-    in.pos[r] = b.pos[q], in.slot[r] = b.slot[q], in.sess[r] = b.sess[q];
+    in.pos[r] = b.pos[q], in.slot[r] = b.slot[q], in.sess[r] = b.sess[q], in.rr[r] = b.pos[q] + b.delta[q];
   }
   for (int k = 0; k < kMaxSess; ++k) {
     const Sampling& s = b.sp[std::min(k, b.nsess - 1)];
@@ -566,8 +567,9 @@ uint64_t Model::launch(int R, int pos0, const int32_t* tokens, const Sampling& s
   return d_->launch(b, sink);
 }
 const SampleOut& Model::wait(uint64_t n) { return d_->wait(n); }
-uint64_t Model::prefill(int slot, int a, int M, const int32_t* tokens, const Sampling* sp, uint32_t flags, Sink* sink) {
-  return d_->prefill(slot, a, M, tokens, sp, flags, sink);
+uint64_t Model::prefill(int slot, int a, int M, const int32_t* tokens, const Sampling* sp, uint32_t flags, Sink* sink,
+                        const ImageRows* im) {
+  return d_->prefill(slot, a, M, tokens, sp, flags, sink, im);
 }
 void Model::reset_slot(int slot) { d_->pend_pos.at(slot) = -1; }
 float Model::gpu_ms(uint64_t n) const {

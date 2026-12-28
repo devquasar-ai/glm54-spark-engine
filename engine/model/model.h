@@ -72,9 +72,17 @@ struct SampleOut {
 
 // A step: R rows; row r is position pos[r] of the session in slot slot[r], fed tokens[r] (>= 0, or -1 - j: row j
 // of the previous step's sample); sess[r] numbers the sessions in row order from 0, session k sampled by sp[k].
+// Token ids from here on are image rows (server/image.h): no embedding of the vocabulary, rank 0 brings the row.
+constexpr int32_t kImageId = 0x40000000;
+// A prefill's rows in a session with images (docs/HOW-IT-WORKS.md, "Images")
+struct ImageRows {
+  const int32_t* c3 = nullptr;     // [M][3]: every row's (t, h, w) position for the RoPE, text rows' three alike
+  const uint16_t* rows = nullptr;  // rank 0: the encoder's bf16 rows [images' rows][6144] of the call's image rows, in order
+};
 struct Batch {
   int R = 0, nsess = 1;
   int32_t tokens[kMaxRows] = {}, pos[kMaxRows] = {}, slot[kMaxRows] = {}, sess[kMaxRows] = {};
+  int32_t delta[kMaxRows] = {};  // the row's position for the RoPE minus pos: 0, or less after an image
   Sampling sp[kMaxSess];
   uint32_t flags = 0;
   // 1: a verify step: each session's rows after its first feed the drafts of the step before, accepted while each
@@ -219,7 +227,7 @@ class Model {
   // calls, each starting where the one before ended. flags: kFlagLogits / kFlagDump / kFlagMtpLogits hand every row's
   // results to sink (the head over every row: slow).
   uint64_t prefill(int slot, int a, int M, const int32_t* tokens, const Sampling* sp = nullptr, uint32_t flags = 0,
-                   Sink* sink = nullptr);
+                   Sink* sink = nullptr, const ImageRows* im = nullptr);
   // Forget slot's MTP pending row (a new sequence in the slot).
   void reset_slot(int slot);
   // The MTP layer teacher-forced (checks against the golden mtp/ data; eager, nothing published): rows [pos0, pos0 +

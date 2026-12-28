@@ -76,7 +76,7 @@ __global__ void __launch_bounds__(256) k_prep(PrepArgs a) {
   const uint16_t* xr = a.xg + (size_t)r * kTP * a.xrows;
   const int p = a.pos[r];
   const size_t entry = a.by_row ? (size_t)r : (a.slot ? (size_t)a.slot[r] * a.kv.slot_stride : 0) + p;
-  const uint32_t* cs = a.rope + (size_t)p * (kRope / 2);
+  const uint32_t* cs = a.rope + (size_t)(a.rr ? a.rr[r] : p) * (kRope / 2);
   // q latent: element i at rank i / 512, offset i % 512; 8 contiguous a thread
   float q[8];
   {

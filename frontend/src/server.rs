@@ -9,7 +9,7 @@ use crate::encoding::{render, Delta, RenderOptions, StreamParser, ToolSchemas, S
 use crate::engine::{EngineClient, Event as EngineEvent};
 use crate::gate::{Gate, Pass, Refused, RETRY_AFTER_S};
 use crate::guard::{LoopGuard, StopMatcher, LINE_WINDOW_TOKENS};
-use crate::protocol::{DoneReason, Submit, FLAG_KEEP, FLAG_SEED};
+use crate::protocol::{DoneReason, Submit, FLAG_IMAGES, FLAG_KEEP, FLAG_SEED};
 use crate::pyjson::truthy;
 use crate::session::SessionTable;
 use crate::tokenizer::{StreamDecoder, Tokenizer};
@@ -28,7 +28,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::mpsc;
 
 /// A request's size at most: axum's 2 MB default is about 350,000 tokens of text.
-const MAX_BODY: usize = 32 << 20;
+/// An agent sends its screenshots again with every turn, as base64.
+const MAX_BODY: usize = 256 << 20;
 
 #[derive(Clone, Debug)]
 pub struct ServerConfig {
@@ -60,16 +61,18 @@ pub struct App {
     pub tok: Arc<Tokenizer>,
     pub engine: EngineClient,
     pub gate: Arc<Gate>,
+    /// None: images become a note (`MEDIA_NOTE`).
+    pub vision: Option<Arc<crate::vision::Vision>>,
     sessions: Mutex<SessionTable>,
     think_end_id: Option<u32>,
     counter: AtomicU64,
 }
 
 impl App {
-    pub fn new(cfg: ServerConfig, tok: Arc<Tokenizer>, engine: EngineClient) -> Arc<App> {
+    pub fn new(cfg: ServerConfig, tok: Arc<Tokenizer>, engine: EngineClient, vision: Option<Arc<crate::vision::Vision>>) -> Arc<App> {
         let think_end_id = tok.token_id("</think>");
         let gate = Gate::new(cfg.hold);
-        Arc::new(App { cfg, tok, engine, gate, sessions: Mutex::new(SessionTable::new(256, 16 << 20)), think_end_id, counter: AtomicU64::new(0) })
+        Arc::new(App { cfg, tok, engine, gate, vision, sessions: Mutex::new(SessionTable::new(256, 16 << 20)), think_end_id, counter: AtomicU64::new(0) })
     }
 
     /// The session table an earlier run saved (session.rs `load`), for the next turns of its
@@ -213,6 +216,8 @@ async fn models(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
 /// What the request asks for, with the prompt rendered.
 pub struct Prepared {
     pub prompt: String,
+    /// the images whose markers the prompt may hold
+    pub images: Vec<crate::vision::Image>,
     /// the prompt ends in `<think>`: the output starts in the reasoning
     pub thinking: bool,
     /// the tools offered (None: tool-call text is plain content)
@@ -289,8 +294,8 @@ Do not guess what it shows and do not open it again; say that you cannot view it
 
 /// Messages for the template: OpenAI fields only, developer → system, `reasoning` → `reasoning_content`,
 /// tool-call arguments as mappings (an OpenAI client sends them as JSON text). Content parts go as
-/// they are; a media part becomes a note that it was left out (`MEDIA_NOTE`), because this engine runs the language model only
-/// and an agent's screenshot would otherwise fail every later request of its session. A missing or null
+/// they are; a media part becomes a note that it was left out (`MEDIA_NOTE`), or an agent's picture would fail every later request of
+/// its session. (Images were turned into markers before, when the server takes them: vision.rs.) A missing or null
 /// `content` goes to the template as "", which renders the same.
 fn convert_messages(msgs: &[Value]) -> Result<Vec<Value>, String> {
     let mut out = Vec::with_capacity(msgs.len());
@@ -438,6 +443,7 @@ pub fn prepare(cfg: &ServerConfig, req: &Value) -> Result<Prepared, String> {
     let stream = truthy(r.get("stream"));
     let include_usage = truthy(r.get("stream_options").and_then(|s| s.get("include_usage")));
     Ok(Prepared {
+        images: Vec::new(),
         thinking: prompt.ends_with(crate::encoding::THINK_START),
         prompt,
         tools: if tools.is_empty() { None } else { Some(ToolSchemas::from_tools(&tools)) },
@@ -666,10 +672,10 @@ async fn start(app: &Arc<App>, p: &Prepared, pass: Pass) -> Result<Gen, ApiError
     };
     let (plan, released) = {
         let app2 = app.clone();
-        let text = p.prompt.clone();
+        let (text, images) = (p.prompt.clone(), p.images.clone());
         tokio::task::spawn_blocking(move || {
             let mut t = app2.sessions.lock().unwrap();
-            t.plan(&text, &app2.tok, app2.cfg.tokenize_threads)
+            t.plan(&text, &images, &app2.tok, app2.cfg.tokenize_threads)
         })
         .await
         .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "server_error".into(), e.to_string()))?
@@ -704,11 +710,12 @@ async fn start(app: &Arc<App>, p: &Prepared, pass: Pass) -> Result<Gen, ApiError
         top_p: p.top_p,
         top_k: p.top_k,
         max_new_tokens: max_new,
-        flags: FLAG_KEEP | if p.seed.is_some() { FLAG_SEED } else { 0 },
+        flags: FLAG_KEEP | if p.seed.is_some() { FLAG_SEED } else { 0 } | if plan.images.is_empty() { 0 } else { FLAG_IMAGES },
         n_top_logprobs: 0,
         prefix_hint: plan.reused as u32,
         stop_ids: stop_ids.clone(),
         prompt: plan.ids.clone(),
+        images: plan.images.clone(),
     };
     let (req_id, rx) = match app.engine.submit(submit) {
         Ok(x) => x,
@@ -746,12 +753,17 @@ async fn chat(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> R
     if let Err(r) = check_auth(&app, &headers) {
         return r;
     }
-    let req: Value = match serde_json::from_slice(&body) {
+    let mut req: Value = match serde_json::from_slice(&body) {
         Ok(v) => v,
         Err(e) => return bad_request(format!("invalid JSON: {e}")),
     };
+    drop(body);
+    let images = match &app.vision {
+        Some(v) => v.resolve(&mut req).await,
+        None => Vec::new(),
+    };
     let p = match prepare(&app.cfg, &req) {
-        Ok(p) => p,
+        Ok(p) => Prepared { images, ..p },
         Err(e) => return bad_request(e),
     };
     // While the engine is down (the ring lent to a job, or a restart) a request waits at the gate. A

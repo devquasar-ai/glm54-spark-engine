@@ -30,6 +30,10 @@ fn usage() -> ! {
       --table-file PATH         the session table, saved here at a stop and taken back at the next
                                 start (mode 600, in a directory of mode 700; it holds the
                                 conversations' text), so that the engine's kept sessions are found again
+      --vision-cmd CMD          take images: the shell command that runs the encoder (tools/vision/encoder.py)
+      --image-dir DIR           where encoded images go, the engine's --image-dir (mode 700)
+      --image-gib N             of them at most, the least recently used dropped: 10
+      --vision-idle-s N         the encoder ends after this long without an image: 300
       --table-days N            sessions unused for longer are not kept: 7
   glm54front admin --socket PATH <command>               one command to a server's admin socket; prints
                                                       the answer (docs/engine.md, \"Launch and stop\")
@@ -128,10 +132,18 @@ fn serve(args: &[String]) {
     let table = opt(args, "--table-file").map(std::path::PathBuf::from);
     let table_age_s = (parse_opt(args, "--table-days", 7f64) * 86400.0) as u64;
     let tok = std::sync::Arc::new(load_tokenizer(args));
+    let vision = opt(args, "--vision-cmd").map(|c| (c, opt(args, "--image-dir").unwrap_or_else(|| usage()).into()));
+    let (idle, gib) = (std::time::Duration::from_secs(parse_opt(args, "--vision-idle-s", 300u64)), parse_opt(args, "--image-gib", 10u64));
     let socket = opt(args, "--engine-socket").unwrap_or_else(|| glm54front::protocol::DEFAULT_SOCKET.into());
     runtime().block_on(async move {
         let engine = glm54front::engine::EngineClient::start(socket.into());
-        let app = App::new(cfg, tok, engine);
+        let vision = vision.map(|(cmd, dir)| {
+            glm54front::vision::Vision::new(dir, cmd, idle, gib << 30).unwrap_or_else(|e| {
+                eprintln!("images: {e}");
+                std::process::exit(1)
+            })
+        });
+        let app = App::new(cfg, tok, engine, vision);
         if let Some(t) = &table {
             eprintln!("{}", app.load_sessions(t, table_age_s));
         }

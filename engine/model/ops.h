@@ -27,6 +27,7 @@ struct StepIn {
   int32_t pos[kMaxRows];     // rows past R repeat the last row's (kernels read them for R rows only)
   int32_t slot[kMaxRows];
   int32_t sess[kMaxRows];
+  int32_t rr[kMaxRows];      // the rows' rows of the RoPE table: pos, or less after an image (docs/HOW-IT-WORKS.md, "Images")
   int32_t rows, nsess;
   uint32_t step;  // the host's step number: where the sample goes, and its seq
   int32_t spec;   // Batch::spec (prefill's one-row step may leave any value: one row accepts nothing either way)
@@ -59,12 +60,12 @@ void take_qrope(const uint16_t* q, uint16_t* qr, int rank, int R, cudaStream_t s
 void pick_keys(const int32_t* sel, const uint32_t* keys, const int* n, uint32_t* ck, int* cn, int nsess, cudaStream_t s, bool pdl);
 // The chain's rows, one a session: row sel[s] of h, xn (bf16 [.][6144]) and topk ([.][2048]; for a row at a position
 // below 2048, which selects nothing, positions 0 .. 2047) into row s of ch, cxn, ctopk; cpos[s] = pos[sel[s]],
-// cslot[s] = in->slot[sel[s]].
+// cslot[s] = in->slot[sel[s]], crr[s] = in->rr[sel[s]].
 void mtp_select(const StepIn* in, const int32_t* sel, int nsess, const int32_t* pos, const uint16_t* h, const uint16_t* xn,
-                const int* topk, uint16_t* ch, uint16_t* cxn, int* ctopk, int32_t* cpos, int32_t* cslot, cudaStream_t s,
-                bool pdl);
+                const int* topk, uint16_t* ch, uint16_t* cxn, int* ctopk, int32_t* cpos, int32_t* cslot, int32_t* crr,
+                cudaStream_t s, bool pdl);
 // After a pass's head: tok[r] = its draft (best[r].i), pos[r] += 1, draft_k[r] = the draft.
-void mtp_next(const comm::glm::Cand* best, int R, int32_t* tok, int32_t* pos, int32_t* draft_k, cudaStream_t s, bool pdl);
+void mtp_next(const comm::glm::Cand* best, int R, int32_t* tok, int32_t* pos, int32_t* rr, int32_t* draft_k, cudaStream_t s, bool pdl);
 // local argmax of this rank's logits [R][38720] (ids >= kVocabUsed masked; ties to the lowest id) as global ids
 void local_top1(const float* logits, int R, int vocab0, comm::glm::Cand* out, cudaStream_t s, bool pdl);
 // The step's drafts (draft [kMaxDrafts][kMaxSess]) and accepted counts (acc [kMaxSess]) into its SampleOut, then its
@@ -77,6 +78,9 @@ void publish(SampleOut* outs, const StepIn* in, const int32_t* draft, const int3
 // (the experts' finalize); n elements; h may be res.
 void add_rows(const uint16_t* res, const float* a, const float* b, size_t n, uint16_t* h, cudaStream_t s,
               bool round2 = false);
+// The RoPE rows of n tokens at (t, h, w) positions c [n][3] (GLM's mrope, sections 8 / 12 / 12): lane l of row r of `out` is
+// lane l of `rope`'s row c[r][rope_axis(l)]. For equal coordinates it is that row of `rope` itself.
+void rope_mix(const uint32_t* rope, const int32_t* c, int n, uint32_t* out, cudaStream_t s);
 // pos[i] = p0 + i, slot[i] = sl (i < n)
 void iota(int32_t* pos, int32_t* slot, int p0, int sl, int n, cudaStream_t s);
 // rows of bf16 [n][cols] at in (stride ldi) -> out (stride ldo)

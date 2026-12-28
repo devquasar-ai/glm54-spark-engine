@@ -40,10 +40,12 @@ With about 30 users or more, vLLM produces more in total.
 - Chat with reasoning, tool calls and streaming at `/v1/chat/completions`.
 - Conversations of up to 524,288 tokens: five words hidden in a 505,000-token prompt were all found. All conversations share a cache
   of about 600,000 tokens in memory; idle ones move to SSD (64 GiB a Spark, about 6 million tokens) and come back in about a second.
+- Images, in messages and in tool results (an agent's screenshots). A 1,200 x 1,000 screenshot is 1,548 tokens and takes about 1.5 s to
+  encode, once; after that it is part of the conversation's cache like text.
 - A follow-up question reuses the cache: over a 212,000-token conversation the first token came after 0.2 s.
 
 ## Limits
-- **Text only.** The model can read images, but this engine cannot yet; the model gets a note that an image was left out. The vLLM recipes include one with vision.
+- Images only, no video or sound; a picture is scaled down to at most 4,096 tokens (about 1,790 x 1,790 pixels). Links to pictures are not fetched.
 - Exactly four Sparks in a ring, and nothing else large running on them.
 - At most 16 conversations are written in one step; more take turns.
 

@@ -52,6 +52,23 @@ curl http://localhost:8000/v1/chat/completions -H 'Content-Type: application/jso
 
 `reasoning_effort` is `low`, `high` or `max` (the model's default); a request that names none and allows at most 8,192 tokens gets `low`. Logs: `serve.log`, `front.log` in `~/glm54-run`.
 
+### Images
+Optional. Without this step the model reads a note in place of a picture. The encoder runs on the first worker, in any Docker image for
+arm64 with PyTorch, safetensors and Pillow (our vLLM image has them); it needs about 3 GB of memory while it works. On the machine with the checkpoint:
+```
+python3 tools/vision/encoder.py --extract GLM-5.4-NVFP4 vision.safetensors        # 1.3 GB
+```
+Copy the file to `~/glm54-run/vision/` on the first worker, readable for all (`chmod 644`). `tools/install.sh` puts the program beside it. Then:
+
+| Setting (environment) | Default | |
+|---|---|---|
+| `VISION_IMAGE` | `vllm-glm54:latest` | the Docker image |
+| `VISION_HOST` | the first worker | where the encoder runs |
+| `MAX_IMAGE_TOKENS` | 4096 | larger pictures are scaled down to this many tokens |
+| `IMAGES` | 1 | 0: off |
+
+Encoded pictures are kept in `~/glm54-run/images` on rank 0, at most 10 GB, readable only by you.
+
 ## 5. Check
 ```
 ~/glm54-run/run54.sh 120 --max-ctx 262144 --drafts 2 bench 262000 1,4,16      # decode steps over a full cache

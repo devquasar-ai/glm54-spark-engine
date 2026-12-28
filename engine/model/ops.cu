@@ -126,8 +126,16 @@ __global__ void k_pick_keys(const int32_t* sel, const uint32_t* keys, const int*
 }
 
 // one block a session: its chain row's hidden, normed hidden and top-2048
+// the axis (t, h, w) of lane l: sections 8 / 12 / 12 taken in turn, an exhausted one passed over
+__device__ __forceinline__ int rope_axis(int l) { return l < 24 ? l % 3 : (0xA965 >> (2 * (l - 24))) & 3; }
+__global__ void k_rope_mix(const uint32_t* rope, const int32_t* c, int n, uint32_t* out) {
+  const int i = blockIdx.x * blockDim.x + threadIdx.x, r = i / 32, l = i % 32;
+  if (r < n) out[i] = rope[(size_t)c[r * 3 + rope_axis(l)] * 32 + l];
+}
+
 __global__ void k_mtp_select(const StepIn* in, const int32_t* sel, const int32_t* pos, const uint16_t* h, const uint16_t* xn,
-                             const int* topk, uint16_t* ch, uint16_t* cxn, int* ctopk, int32_t* cpos, int32_t* cslot) {
+                             const int* topk, uint16_t* ch, uint16_t* cxn, int* ctopk, int32_t* cpos, int32_t* cslot,
+                             int32_t* crr) {
   pdl_wait();
   const int s = blockIdx.x, r = sel[s], p = pos[r];
   const uint4* hi = reinterpret_cast<const uint4*>(h + (size_t)r * kDim);
@@ -137,16 +145,17 @@ __global__ void k_mtp_select(const StepIn* in, const int32_t* sel, const int32_t
   for (int i = threadIdx.x; i < kDim / 8; i += blockDim.x) ho[i] = hi[i], xo[i] = xi[i];
   for (int i = threadIdx.x; i < ::glm::kTopK; i += blockDim.x)
     ctopk[(size_t)s * ::glm::kTopK + i] = p >= ::glm::kTopK ? topk[(size_t)r * ::glm::kTopK + i] : i;
-  if (threadIdx.x == 0) cpos[s] = p, cslot[s] = in->slot[r];
+  if (threadIdx.x == 0) cpos[s] = p, cslot[s] = in->slot[r], crr[s] = in->rr[r];
   pdl_go();
 }
 
-__global__ void k_mtp_next(const comm::glm::Cand* best, int R, int32_t* tok, int32_t* pos, int32_t* draft_k) {
+__global__ void k_mtp_next(const comm::glm::Cand* best, int R, int32_t* tok, int32_t* pos, int32_t* rr, int32_t* draft_k) {
   pdl_wait();
   const int r = threadIdx.x;
   if (r < R) {
     tok[r] = best[r].i;
     pos[r] = pos[r] + 1;
+    rr[r] = rr[r] + 1;
     if (draft_k) draft_k[r] = best[r].i;
   }
   pdl_go();
@@ -250,12 +259,12 @@ void pick_keys(const int32_t* sel, const uint32_t* keys, const int* n, uint32_t*
   CUDA_CHECK(cudaGetLastError());
 }
 void mtp_select(const StepIn* in, const int32_t* sel, int nsess, const int32_t* pos, const uint16_t* h, const uint16_t* xn,
-                const int* topk, uint16_t* ch, uint16_t* cxn, int* ctopk, int32_t* cpos, int32_t* cslot, cudaStream_t s,
+                const int* topk, uint16_t* ch, uint16_t* cxn, int* ctopk, int32_t* cpos, int32_t* cslot, int32_t* crr, cudaStream_t s,
                 bool pdl) {
-  ::glm::launch(k_mtp_select, dim3(nsess), dim3(256), 0, s, pdl, in, sel, pos, h, xn, topk, ch, cxn, ctopk, cpos, cslot);
+  ::glm::launch(k_mtp_select, dim3(nsess), dim3(256), 0, s, pdl, in, sel, pos, h, xn, topk, ch, cxn, ctopk, cpos, cslot, crr);
 }
-void mtp_next(const comm::glm::Cand* best, int R, int32_t* tok, int32_t* pos, int32_t* draft_k, cudaStream_t s, bool pdl) {
-  ::glm::launch(k_mtp_next, dim3(1), dim3(32), 0, s, pdl, best, R, tok, pos, draft_k);
+void mtp_next(const comm::glm::Cand* best, int R, int32_t* tok, int32_t* pos, int32_t* rr, int32_t* draft_k, cudaStream_t s, bool pdl) {
+  ::glm::launch(k_mtp_next, dim3(1), dim3(32), 0, s, pdl, best, R, tok, pos, rr, draft_k);
 }
 void local_top1(const float* logits, int R, int vocab0, comm::glm::Cand* out, cudaStream_t s, bool pdl) {
   ::glm::launch(k_local_top1, dim3(R), dim3(1024), 0, s, pdl, logits, vocab0, out);
@@ -267,6 +276,11 @@ void publish(SampleOut* outs, const StepIn* in, const int32_t* draft, const int3
 void add_rows(const uint16_t* res, const float* a, const float* b, size_t n, uint16_t* h, cudaStream_t s, bool round2) {
   if (!n) return;
   k_add_rows<<<(unsigned)((n + 255) / 256), 256, 0, s>>>(res, a, b, n, h, round2);
+  CUDA_CHECK(cudaGetLastError());
+}
+void rope_mix(const uint32_t* rope, const int32_t* c, int n, uint32_t* out, cudaStream_t s) {
+  if (n <= 0) return;
+  k_rope_mix<<<(n + 7) / 8, 256, 0, s>>>(rope, c, n, out);
   CUDA_CHECK(cudaGetLastError());
 }
 void iota(int32_t* pos, int32_t* slot, int p0, int sl, int n, cudaStream_t s) {

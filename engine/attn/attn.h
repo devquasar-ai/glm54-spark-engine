@@ -198,6 +198,7 @@ struct PrepArgs {
   const int* pos = nullptr;
   const int* slot = nullptr;
   const uint32_t* rope = nullptr;
+  const int* rr = nullptr;            // the rows' rows of the RoPE table (null: pos)
   const uint16_t* q_norm = nullptr;   // [2048]
   const uint16_t* kv_norm = nullptr;  // [512]
   const uint16_t* k_norm_w = nullptr; // [128], null: not a full layer
@@ -242,7 +243,8 @@ void index_score_config(int cfg);
 // topk [rows][2048]: ascending positions; with lo/hi a part of the positions (a rank's quarter), the part's
 // own top-2048 (fewer: -1 padded), and cand_key [rows][2048] u32 the order keys for index_merge.
 void index_select(const IdxQuery& q, const int* pos, const int* slot, int rows, const uint32_t* rope, IdxCache ik,
-                  int lo, int hi, IdxScratch sc, int* topk, uint32_t* cand_key, cudaStream_t s, bool pdl = false);
+                  int lo, int hi, IdxScratch sc, int* topk, uint32_t* cand_key, cudaStream_t s, bool pdl = false,
+                  const int* rr = nullptr);  // rr: as PrepArgs::rr
 // The merge of 4 ranks' candidates, gathered in rank order: cand_pos/cand_key [rows][4][2048] -> topk [rows][2048].
 // A cache split by position % 4 (shard_attn.h): lo = 0, hi = index_owner(rank); ik holds the rank's keys at p / 4 and
 // topk gets local indices, for index_merge_own.
