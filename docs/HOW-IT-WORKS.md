@@ -29,6 +29,12 @@ base's own notes are in `docs/upstream/`; where they differ from this page, this
 
 10. **Images**, described below.
 
+## Context limit and cache size
+These are two numbers. The context limit, 524,288 tokens (`MAX_CTX`), is the longest one conversation can get, prompt and answer together.
+The cache in memory is shared by all conversations and is sized at the start from the free memory: on our Sparks 570 pages of 1,024 tokens,
+583,680 tokens, 5.88 GiB on each Spark. One conversation of full length fits, with about 59,000 tokens left for others. When the cache is
+full, idle conversations move to SSD and come back when they continue.
+
 ## Images
 A picture goes through GLM-5.4's own image encoder (24 layers, 1.3 GB), which turns every 28 x 28 pixels into one row of 6,144 numbers. In
 the language model such a row takes the place of a token's embedding.
@@ -44,6 +50,27 @@ the language model such a row takes the place of a token's embedding.
   grid. The text after a picture continues from its longer side, not from its number of rows, so from there on a token's position for the
   rotation differs from its place in the cache. The kernels take the two separately (`rr` and `pos` in `engine/attn`).
 - **The rows enter on rank 0** through the exchange that already gathers the embeddings from the four Sparks, so nothing extra is sent.
+- **Links are not fetched.** The server never downloads anything for a request: an address chosen by a client could point into the local
+  network. A link is replaced with a note that tells the model the picture is not available. Pictures come inside the request (base64).
+
+| Step | Where |
+|---|---|
+| Request, known pictures, encoded rows (files, about 19 MB for a 1,200 x 1,000 screenshot) | rank 0 |
+| Encoder (PyTorch), only for a picture not seen before | first worker |
+| Language model, over text and picture rows; its cache | all four Sparks |
+
+Once a picture has been read, the cache holds what the model needs from it. Its rows are read again only if that part of the prompt is.
+
+MiaAI-Lab's engine (v1.9.1) also has a separate PyTorch encoder and puts its rows in place of token embeddings. What differs:
+
+| | MiaAI-Lab, DeepSeek-V4.1 | this engine, GLM-5.4 |
+|---|---|---|
+| Encoder runs | beside the front end, loaded all the time by default | on the first worker, only while pictures arrive |
+| Arithmetic | 16-bit | 32-bit |
+| Encoded rows kept | in memory, 1 GB by default | in files, 10 GB, kept across restarts |
+| A picture's layout | tokens that end each line | height and width positions |
+| Same picture in the cache | picture hashes compared beside the tokens | the hash is part of the row ids |
+| Video, links | yes; links to public addresses only | no |
 
 Checks: the encoder against transformers' and against a 64-bit run; pictures with known answers (shapes, a table of 32 numbers, an
 order form, a column of digits, two pictures in order); a table in the middle of a 10,000-token prompt; a 3,000 x 2,400 picture; the same answer after a

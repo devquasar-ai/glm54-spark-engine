@@ -45,7 +45,7 @@ With about 30 users or more, vLLM produces more in total.
 - A follow-up question reuses the cache: over a 212,000-token conversation the first token came after 0.2 s.
 
 ## Limits
-- Images only, no video or sound; a picture is scaled down to at most 4,096 tokens (about 1,790 x 1,790 pixels). Links to pictures are not fetched.
+- Images only, no video or sound; a picture is scaled down to at most 4,096 tokens (about 1,790 x 1,790 pixels). Links to pictures are not fetched, for safety.
 - Exactly four Sparks in a ring, and nothing else large running on them.
 - At most 16 conversations are written in one step; more take turns.
 
