@@ -218,6 +218,8 @@ pub struct Prepared {
     pub prompt: String,
     /// the images whose markers the prompt may hold
     pub images: Vec<crate::vision::Image>,
+    /// keeps their files until the request is done
+    pub held: Option<crate::vision::Held>,
     /// the prompt ends in `<think>`: the output starts in the reasoning
     pub thinking: bool,
     /// the tools offered (None: tool-call text is plain content)
@@ -444,6 +446,7 @@ pub fn prepare(cfg: &ServerConfig, req: &Value) -> Result<Prepared, String> {
     let include_usage = truthy(r.get("stream_options").and_then(|s| s.get("include_usage")));
     Ok(Prepared {
         images: Vec::new(),
+        held: None,
         thinking: prompt.ends_with(crate::encoding::THINK_START),
         prompt,
         tools: if tools.is_empty() { None } else { Some(ToolSchemas::from_tools(&tools)) },
@@ -758,12 +761,15 @@ async fn chat(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> R
         Err(e) => return bad_request(format!("invalid JSON: {e}")),
     };
     drop(body);
-    let images = match &app.vision {
-        Some(v) => v.resolve(&mut req).await,
-        None => Vec::new(),
+    let (images, held) = match &app.vision {
+        Some(v) => {
+            let (images, held) = v.resolve(&mut req).await;
+            (images, Some(held))
+        },
+        None => (Vec::new(), None),
     };
     let p = match prepare(&app.cfg, &req) {
-        Ok(p) => Prepared { images, ..p },
+        Ok(p) => Prepared { images, held, ..p },
         Err(e) => return bad_request(e),
     };
     // While the engine is down (the ring lent to a job, or a restart) a request waits at the gate. A

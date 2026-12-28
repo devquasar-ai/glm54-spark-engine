@@ -4,10 +4,11 @@
 //! on a pipe, started for the first image and ended when none came for a while.
 
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::PathBuf;
 use std::process::Stdio;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
@@ -162,6 +163,35 @@ pub struct Vision {
     cmd: String,
     max_bytes: u64,
     enc: tokio::sync::Mutex<Option<Encoder>>,
+    /// the images of requests in flight, and how many requests hold each
+    held: Mutex<HashMap<u64, usize>>,
+}
+
+/// A request's images: their files stay until this is dropped.
+pub struct Held {
+    v: Arc<Vision>,
+    hashes: Vec<u64>,
+}
+
+impl Held {
+    fn add(&mut self, hash: u64) {
+        *self.v.held.lock().unwrap().entry(hash).or_insert(0) += 1;
+        self.hashes.push(hash);
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        let mut held = self.v.held.lock().unwrap();
+        for h in &self.hashes {
+            if let Some(n) = held.get_mut(h) {
+                *n -= 1;
+                if *n == 0 {
+                    held.remove(h);
+                }
+            }
+        }
+    }
 }
 
 impl Vision {
@@ -169,7 +199,13 @@ impl Vision {
     /// images, the least recently used dropped.
     pub fn new(dir: PathBuf, cmd: String, idle: Duration, max_bytes: u64) -> Result<Arc<Vision>, String> {
         std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        let v = Arc::new(Vision { dir, cmd, max_bytes, enc: tokio::sync::Mutex::new(None) });
+        let v = Arc::new(Vision { dir, cmd, max_bytes, enc: tokio::sync::Mutex::new(None), held: Mutex::new(HashMap::new()) });
+        for e in std::fs::read_dir(&v.dir).map_err(|e| e.to_string())?.flatten() {
+            if e.path().extension().is_some_and(|x| x == "new") {
+                let _ = std::fs::remove_file(e.path()); // half written when the server stopped
+            }
+        }
+        let _ = v.make_room(0); // the limit may be lower than last time
         let w = Arc::downgrade(&v);
         tokio::spawn(async move {
             loop {
@@ -206,16 +242,9 @@ impl Vision {
         Some(im)
     }
 
-    fn keep(&self, im: Image, rows: &[u8]) -> std::io::Result<()> {
-        use std::io::Write;
-        let tmp = self.dir.join(format!("{:016x}.new", im.hash));
-        let _ = std::fs::remove_file(&tmp);
-        let mut f = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&tmp)?;
-        f.write_all(&im.h.to_le_bytes())?;
-        f.write_all(&im.w.to_le_bytes())?;
-        f.write_all(rows)?;
-        drop(f);
-        std::fs::rename(&tmp, self.path(im.hash))?;
+    /// Drops the least recently used images until `room` more bytes fit into the limit; never one of a request in flight.
+    fn make_room(&self, room: u64) -> std::io::Result<()> {
+        let held = self.held.lock().unwrap();
         let mut all: Vec<_> = std::fs::read_dir(&self.dir)?
             .flatten()
             .filter(|e| e.path().extension().is_some_and(|x| x == "img"))
@@ -223,22 +252,39 @@ impl Vision {
             .collect();
         all.sort();
         let mut total: u64 = all.iter().map(|x| x.1).sum();
-        for (t, n, p) in all {
-            // never one that a request in flight may still need
-            if total <= self.max_bytes || t.elapsed().map_or(true, |d| d < Duration::from_secs(3600)) {
+        for (_, n, p) in all {
+            if total + room <= self.max_bytes {
                 break;
             }
-            if std::fs::remove_file(p).is_ok() {
+            let hash = p.file_stem().and_then(|s| s.to_str()).and_then(|s| u64::from_str_radix(s, 16).ok());
+            if !hash.is_some_and(|h| held.contains_key(&h)) && std::fs::remove_file(p).is_ok() {
                 total -= n;
             }
+        }
+        if total + room > self.max_bytes {
+            return Err(std::io::Error::other("no room for it in the server's picture storage"));
         }
         Ok(())
     }
 
-    async fn image(&self, b: &[u8]) -> Result<Image, String> {
+    fn keep(&self, im: Image, rows: &[u8]) -> std::io::Result<()> {
+        use std::io::Write;
+        self.make_room(8 + rows.len() as u64)?;
+        let tmp = self.dir.join(format!("{:016x}.new", im.hash));
+        let _ = std::fs::remove_file(&tmp);
+        let mut f = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&tmp)?;
+        let r = f.write_all(&im.h.to_le_bytes()).and_then(|_| f.write_all(&im.w.to_le_bytes())).and_then(|_| f.write_all(rows));
+        drop(f);
+        r.and_then(|_| std::fs::rename(&tmp, self.path(im.hash))).inspect_err(|_| {
+            let _ = std::fs::remove_file(&tmp);
+        })
+    }
+
+    async fn image(&self, b: &[u8], held: &mut Held) -> Result<Image, String> {
         let hash = hash(b);
         let mut g = self.enc.lock().await; // the encoder does one at a time, and the same image twice only once
         if let Some(im) = self.kept(hash) {
+            held.add(hash);
             return Ok(im);
         }
         let t = Instant::now();
@@ -253,7 +299,8 @@ impl Vision {
             match tokio::time::timeout(TIMEOUT, work).await.unwrap_or_else(|_| Err("the encoder did not answer in time".into())) {
                 Ok(Ok((h, w, rows))) => {
                     let im = Image { hash, h, w };
-                    self.keep(im, &rows).map_err(|e| format!("{}: {e}", self.dir.display()))?;
+                    self.keep(im, &rows).map_err(|e| e.to_string())?;
+                    held.add(hash);
                     eprintln!("vision: an image of {} KB: {h} x {w} = {} tokens in {:.2} s", b.len() >> 10, im.rows(), t.elapsed().as_secs_f64());
                     return Ok(im);
                 }
@@ -268,15 +315,16 @@ impl Vision {
     }
 
     /// The image parts of a request's messages become text parts with their markers; one that cannot be used becomes a note.
-    pub async fn resolve(&self, req: &mut Value) -> Vec<Image> {
+    pub async fn resolve(self: &Arc<Self>, req: &mut Value) -> (Vec<Image>, Held) {
         let mut out: Vec<Image> = Vec::new();
+        let mut held = Held { v: self.clone(), hashes: Vec::new() };
         for m in req.get_mut("messages").and_then(Value::as_array_mut).into_iter().flatten() {
             for p in m.get_mut("content").and_then(Value::as_array_mut).into_iter().flatten() {
                 if !matches!(p.get("type").and_then(Value::as_str), Some("image" | "image_url")) {
                     continue;
                 }
                 let r = match inline(p) {
-                    Ok(b) => self.image(&b).await,
+                    Ok(b) => self.image(&b, &mut held).await,
                     Err(e) => Err(e.to_string()),
                 };
                 let text = match r {
@@ -294,7 +342,7 @@ impl Vision {
                 *p = json!({"type": "text", "text": text});
             }
         }
-        out
+        (out, held)
     }
 }
 
@@ -346,7 +394,7 @@ while True:
         let v = Vision::new(dir.join("img"), format!("exec python3 -I {} {}", py.display(), dir.display()), Duration::from_millis(400), 1 << 30).unwrap();
         let part = |b: &str| json!({"type": "image_url", "image_url": {"url": format!("data:image/png;base64,{b}")}});
         let mut req = json!({"messages": [{"role": "user", "content": "x"}, {"role": "tool", "content": [part("Z29vZA=="), {"type": "text", "text": "t"}, part("YmFk"), part("Z29vZA=="), part("ZGll")]}]});
-        let ims = v.resolve(&mut req).await;
+        let (ims, _held) = v.resolve(&mut req).await;
         assert_eq!(ims.len(), 2);
         let c = &req["messages"][1]["content"];
         assert_eq!(c[0]["text"], json!(format!("<|begin_of_image|>{}<|end_of_image|>", ims[0].marker())));
@@ -357,6 +405,41 @@ while True:
         assert_eq!((f.len(), f[0], f[4], f[8]), (8 + 20 * 12288, 4, 5, 4));
         tokio::time::sleep(Duration::from_millis(900)).await;
         assert!(v.enc.lock().await.is_none()); // idle: ended
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn the_limit_holds_and_requests_keep_their_images() {
+        let dir = std::env::temp_dir().join(format!("glm54-vision-limit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("0000000000000009.new"), b"half").unwrap();
+        let rows = vec![0u8; 20 * ROW_BYTES];
+        let one = 8 + rows.len() as u64;
+        let new = |n: u64| Vision::new(dir.clone(), "false".into(), Duration::from_secs(60), n * one).unwrap();
+        let im = |hash| Image { hash, h: 4, w: 5 };
+        let there = |v: &Vision| (1..=9).filter(|&h| v.path(h).exists()).collect::<Vec<u64>>();
+        let v = new(2);
+        assert!(!dir.join("0000000000000009.new").exists());
+        let pause = || std::thread::sleep(Duration::from_millis(20));
+        for h in 1..=3 {
+            v.keep(im(h), &rows).unwrap();
+            pause();
+        }
+        assert_eq!(there(&v), [2, 3]);
+        let mut held = Held { v: v.clone(), hashes: Vec::new() };
+        held.add(2);
+        v.keep(im(4), &rows).unwrap(); // 2 is older than 3 but in use
+        assert_eq!(there(&v), [2, 4]);
+        held.add(4);
+        assert!(v.keep(im(5), &rows).is_err()); // everything in use: refused, the limit holds
+        assert_eq!(there(&v), [2, 4]);
+        drop(held);
+        assert!(v.held.lock().unwrap().is_empty());
+        v.keep(im(5), &rows).unwrap();
+        assert_eq!(there(&v), [4, 5]);
+        pause();
+        assert_eq!(there(&new(1)), [5]); // a lower limit at the next start
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

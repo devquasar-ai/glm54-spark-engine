@@ -32,7 +32,7 @@ fn usage() -> ! {
                                 conversations' text), so that the engine's kept sessions are found again
       --vision-cmd CMD          take images: the shell command that runs the encoder (tools/vision/encoder.py)
       --image-dir DIR           where encoded images go, the engine's --image-dir (mode 700)
-      --image-gib N             of them at most, the least recently used dropped: 10
+      --image-gib N             of them at most, the least recently used dropped, those of requests in flight kept: 10
       --vision-idle-s N         the encoder ends after this long without an image: 300
       --table-days N            sessions unused for longer are not kept: 7
   glm54front admin --socket PATH <command>               one command to a server's admin socket; prints

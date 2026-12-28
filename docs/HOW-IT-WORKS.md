@@ -67,7 +67,7 @@ MiaAI-Lab's engine (v1.9.1) also has a separate PyTorch encoder and puts its row
 |---|---|---|
 | Encoder runs | beside the front end, loaded all the time by default | on the first worker, only while pictures arrive |
 | Arithmetic | 16-bit | 32-bit |
-| Encoded rows kept | in memory, 1 GB by default | in files, 10 GB, kept across restarts |
+| Encoded rows kept | in memory, 1 GB by default | in files on rank 0, 10 GiB by default, kept across restarts |
 | A picture's layout | tokens that end each line | height and width positions |
 | Same picture in the cache | picture hashes compared beside the tokens | the hash is part of the row ids |
 | Video, links | yes; links to public addresses only | no |

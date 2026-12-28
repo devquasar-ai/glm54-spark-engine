@@ -47,8 +47,18 @@ curl http://localhost:8000/v1/chat/completions -H 'Content-Type: application/jso
 | `ADDRS` | localhost and the default route's address | addresses to listen on |
 | `KEY_FILE` | none | file with an API key; without it anyone on the network can use the API |
 | `MAX_CTX` | 524288 | tokens one conversation may reach (less if a Spark has less memory free) |
-| `DISK_GIB` | 64 | SSD space on each Spark for idle conversations, in `~/glm54-run/spill`; 0: they are dropped |
+| `DISK_GIB` | 64 | SSD space for idle conversations, this much on each of the four Sparks, in `~/glm54-run/spill`; 0: they are dropped |
+| `IMAGE_GIB` | 10 | SSD space for encoded pictures, on rank 0 only, in `~/glm54-run/images` |
 | `ENGINE_ARGS` | | more options, listed at the top of `engine/server/main.cpp` |
+
+Settings can stand in `~/glm54-run/settings` on rank 0, one `NAME=value` a line, so that they hold for every start; the environment goes first:
+```
+DISK_GIB=32
+IMAGE_GIB=4
+```
+The cache on SSD is one file a Spark, reserved in full at the start and removed by `glm54.sh stop`. Each Spark holds a quarter of every
+conversation, so all four use the same amount; one with less free space (32 GiB are always left free) lowers it for all. One GiB on each Spark
+is room for about 99,000 tokens. `glm54.sh status` shows what is used on each Spark.
 
 `reasoning_effort` is `low`, `high` or `max` (the model's default); a request that names none and allows at most 8,192 tokens gets `low`. Logs: `serve.log`, `front.log` in `~/glm54-run`.
 
@@ -67,7 +77,8 @@ Copy the file to `~/glm54-run/vision/` on the first worker, readable for all (`c
 | `MAX_IMAGE_TOKENS` | 4096 | larger pictures are scaled down to this many tokens |
 | `IMAGES` | 1 | 0: off |
 
-Encoded pictures are kept in `~/glm54-run/images` on rank 0, at most 10 GB, readable only by you.
+Encoded pictures are kept in `~/glm54-run/images` on rank 0, at most `IMAGE_GIB`, readable only by you. The least recently used go first; if the
+pictures of the requests being answered fill the limit by themselves, a further one becomes a note.
 
 ## 5. Check
 ```

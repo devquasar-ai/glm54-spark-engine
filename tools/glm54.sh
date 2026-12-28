@@ -2,13 +2,21 @@
 # GLM-5.4 on the four Sparks, run on rank 0's Spark: glm54.sh start | stop | status
 #   an OpenAI-compatible server on port ${PORT:-8000}; logs and binaries in ~/glm54-run
 # Settings: ADDRS (addresses to listen on), PORT, MAX_CTX (positions a session may reach), KEY_FILE (an API key file),
-#   DISK_GIB (idle sessions move to SSD, this much on each Spark: 64; 0: they are dropped),
+#   DISK_GIB (SSD space for idle sessions, this much on each of the four Sparks: 64; 0: they are dropped),
+#   IMAGE_GIB (SSD space for encoded images, on rank 0 only: 10; whole GiB),
 #   IMAGES (1: take images, when the encoder is installed on a worker: docs/HOW-IT-WORKS.md, "Images"; 0: a note in their place),
 #   VISION_HOST (that worker: the first), VISION_IMAGE (a Docker image with PyTorch and Pillow), MAX_IMAGE_TOKENS (4096),
 #   ENGINE_ARGS (more of glm54_rank's options). The workers and the addresses come from ~/glm54-run/fleet.conf.
+#   They can stand in ~/glm54-run/settings, a line NAME=value each; the environment goes first.
 set -u
 D=$HOME/glm54-run; cd "$D" || exit 1
-PORT=${PORT:-8000}; MAX_CTX=${MAX_CTX:-524288}; DISK_GIB=${DISK_GIB:-64}; SOCK=$D/engine.sock
+while IFS='=' read -r k v; do  # read as text, not run
+  case $k in ADDRS|PORT|MAX_CTX|KEY_FILE|DISK_GIB|IMAGE_GIB|IMAGES|VISION_HOST|VISION_IMAGE|MAX_IMAGE_TOKENS|ENGINE_ARGS)
+    [ -n "${!k+x}" ] || printf -v "$k" %s "$v" ;;
+  ''|\#*) ;; *) echo "settings: unknown: $k"; exit 2 ;; esac
+done < <(cat settings 2> /dev/null)
+PORT=${PORT:-8000}; MAX_CTX=${MAX_CTX:-524288}; DISK_GIB=${DISK_GIB:-64}; IMAGE_GIB=${IMAGE_GIB:-10}; SOCK=$D/engine.sock
+[[ $DISK_GIB =~ ^[0-9]+$ && $IMAGE_GIB =~ ^[1-9][0-9]*$ ]] || { echo "DISK_GIB and IMAGE_GIB: whole numbers of GiB (IMAGE_GIB at least 1; IMAGES=0 turns images off)"; exit 2; }
 ADDRS=${ADDRS:-127.0.0.1 $(ip -4 route get 1.1.1.1 | grep -oP 'src \K\S+')}
 mapfile -t W < <(sed -n 's/^RANK[1-3]_SSH=//p' fleet.conf)
 SSH=(ssh -n -o BatchMode=yes -o ConnectTimeout=10)
@@ -19,7 +27,7 @@ vision() {  # the front end's options for images, in VA; none when the encoder i
   [ "${IMAGES:-1}" = 1 ] || return
   "${SSH[@]}" $V "[ -s ~/glm54-run/vision/vision.safetensors ] && [ -s ~/glm54-run/vision/encoder.py ] && docker image inspect $VISION_IMAGE" > /dev/null 2>&1 ||
     { echo "no image encoder on $V: images become a note"; return; }
-  VA=(--image-dir "$D/images" --vision-cmd "exec ssh -T -o BatchMode=yes -o ConnectTimeout=10 $V 'exec docker run --rm -i --gpus all --network none \
+  VA=(--image-dir "$D/images" --image-gib "$IMAGE_GIB" --vision-cmd "exec ssh -T -o BatchMode=yes -o ConnectTimeout=10 $V 'exec docker run --rm -i --gpus all --network none \
     --memory 3g -v ~/glm54-run/vision:/v:ro -e PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True \
     -e MAX_IMAGE_TOKENS=${MAX_IMAGE_TOKENS:-4096} --entrypoint python3 $VISION_IMAGE -u /v/encoder.py /v/vision.safetensors'")
 }
@@ -55,6 +63,11 @@ case "${1:-}" in
     rm -f "$SOCK"; echo "GLM-5.4 stopped" ;;
   status)
     up && echo "serving on port $PORT" || { running && echo "starting or not answering" || echo "not running"; }
-    grep -E "cache pool: a session" serve.log 2>/dev/null | cut -c1-260 ;;
+    grep -E "cache pool: a session" serve.log 2>/dev/null | cut -c1-260
+    for h in local "${W[@]}"; do
+      q='du -sBM ~/glm54-run/spill ~/glm54-run/images 2>/dev/null | awk "{n=split(\$2,a,\"/\"); printf \"%s %.1f GiB  \", a[n]==\"spill\"?\"idle sessions\":\"images\", \$1/1024}"; df -BG --output=avail ~ | tail -1 | tr -d " G" | sed "s/$/ GiB free/"'
+      if [ $h = local ]; then printf 'SSD %-16s' "rank 0"; eval "$q"; else printf 'SSD %-16s' "$h"; "${SSH[@]}" $h "$q"; fi
+    done
+    echo "limits: DISK_GIB=$DISK_GIB on each Spark, IMAGE_GIB=$IMAGE_GIB on rank 0 (as set now; a change counts from the next start)" ;;
   *) echo "usage: glm54.sh start | stop | status"; exit 2 ;;
 esac
