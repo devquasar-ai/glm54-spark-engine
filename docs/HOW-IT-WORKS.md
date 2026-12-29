@@ -20,7 +20,7 @@ base's own notes are in `docs/upstream/`; where they differ from this page, this
    cycle's chosen keys plus its own last 128 positions.
 7. **Drafts** (`engine/model/mtp.cu`): the model's extra layer proposes two tokens a step, and the main model checks them. The text is the
    same as without drafts. When the last tokens stood earlier in the conversation, the tokens after them are used as drafts instead
-   (`engine/server/lookup.h`): copying code runs at about 48 tok/s.
+   (`engine/server/lookup.h`): copying code runs at 39-50 tok/s.
 8. **Prompt processing** (`engine/model/prefill.cu`), 4,096 tokens at a time. For a large chunk the Sparks gather one pass's whole cache for the
    moment they need it; for a small chunk deep into a conversation they exchange the queries instead.
 9. **Server** (`engine/server`, `frontend/`): several conversations share the decode steps, and a follow-up reuses its
@@ -89,7 +89,7 @@ Through the API: 49 of the first 50 GSM8K problems right (low reasoning effort),
 
 ## Where the time goes
 Reading 8,192 tokens, by kernel: experts 26 %, attention 24 %, exchanges between the Sparks after each half-layer 27 %.
-A token without drafts takes 46 ms. Reading the weights alone would take about 35 ms at the Spark's memory speed.
+A token without drafts takes 46-48 ms. Reading the weights alone would take about 35 ms at the Spark's memory speed.
 
 ## Where a step's time goes, and what hides it
 
