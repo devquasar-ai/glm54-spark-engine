@@ -889,7 +889,12 @@ fn stream(app: Arc<App>, p: Prepared, req: Value, pass: Option<Pass>) -> Respons
         }
         let mut out = Vec::new();
         loop {
-            let end = gen.next(&mut out).await;
+            let end = tokio::select! {
+                end = gen.next(&mut out) => end,
+                // The client went away while there was nothing to send (a long prompt being read, or waiting for its
+                // turn): dropping gen cancels the request.
+                _ = tx.closed() => return,
+            };
             for d in out.drain(..) {
                 let delta = match d {
                     Delta::Reasoning(s) => json!({"reasoning_content": s}),

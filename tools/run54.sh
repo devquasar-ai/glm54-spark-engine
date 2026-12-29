@@ -8,10 +8,11 @@ N=(local "${W[@]}")
 LIM=$1; shift
 A=$(printf '%q ' "$@")
 on() { if [ $1 = 0 ]; then bash -c "$2" < /dev/null; else ssh -n -o BatchMode=yes -o ConnectTimeout=8 "${N[$1]}" "$2"; fi; }
-stop() { for r in 0 1 2 3; do on $r 'cd ~/glm54-run; p=$(cat r'$r'.pid 2>/dev/null); [ -n "$p" ] && grep -qa ring54 /proc/$p/cmdline 2>/dev/null && kill $p; rm -f r'$r'.pid' & done; wait; }
+stop() { for r in 0 1 2 3; do on $r 'cd ~/glm54-run; p=$(cat r'$r'.pid 2>/dev/null); [ -n "$p" ] && grep -qa "glm54-run\|ring54\|coll_tests" /proc/$p/cmdline 2>/dev/null && kill $p; rm -f r'$r'.pid' & done; wait; }
 trap 'stop; exit 143' TERM INT HUP
 for r in 0 1 2 3; do
-  on $r "cd ~/glm54-run; echo 1000 > /proc/self/oom_score_adj; setsid nohup timeout $LIM ./ring54 --rank $r --fleet fleet.conf --weights weights/rank%d.glw $A > r$r.log 2>&1 < /dev/null & echo \$! > ~/glm54-run/r$r.pid" &
+  w=; [ $r = 0 ] && w=${WRAP0:-}   # WRAP0: a profiler around rank 0
+  on $r "cd ~/glm54-run; echo 1000 > /proc/self/oom_score_adj; setsid nohup timeout $LIM $w ./${BIN:-ring54 --weights weights/rank%d.glw} --rank $r --fleet fleet.conf $A > r$r.log 2>&1 < /dev/null & echo \$! > ~/glm54-run/r$r.pid" &
 done; wait
 t0=$SECONDS
 while sleep 1; do

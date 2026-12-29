@@ -98,6 +98,7 @@ struct BatchEntry {
   // spec_loop: the drafts of tok_0's successors (the step that sampled tok_0 drafted them) and the session's gate
   int32_t n_draft = 0;
   int32_t draft[model::kMaxDrafts] = {};
+  float lead[model::kMaxDrafts] = {};  // SampleOut::lead
   model::SpecGate gate;
   // tests (--spec-oracle): tok_1, tok_2, ... as an earlier identical request gave them; spec_loop's drafts are these
   // (about one in four changed), so verify steps accept drafts whatever the MTP's quality
@@ -115,6 +116,7 @@ struct BatchEnd {
   // spec_loop: the drafts after tok_sampled (none when the run's last step emitted past what it kept) and the gate
   int32_t n_draft = 0;
   int32_t draft[model::kMaxDrafts] = {};
+  float lead[model::kMaxDrafts] = {};  // SampleOut::lead
   model::SpecGate gate;
   long steps = 0, verified = 0, accepted = 0;  // spec_loop: verify steps the entry was in, drafts fed, accepted
   long looked = 0, look_ok = 0;                // of those the looked-up ones

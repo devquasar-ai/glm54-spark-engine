@@ -1136,6 +1136,7 @@ int main(int argc, char** argv) {
     else if (a == "--trace" && i + 1 < argc) o.trace = atoi(argv[++i]);
     else if (a == "--split-from" && i + 1 < argc) o.split_domains_from = atoi(argv[++i]);
     else if (a == "--relay-domain" && i + 1 < argc) o.relay_domain = atoi(argv[++i]);
+    else if (a == "--cross" && i + 1 < argc) o.cross = atoi(argv[++i]);
     else if (a == "--rs-slow-pct" && i + 1 < argc) o.rs_slow_pct = atoi(argv[++i]);
     else if (a == "--bulk-blocks" && i + 1 < argc) bulk_blocks = atoi(argv[++i]);
     else if (a == "--bootstrap-timeout" && i + 1 < argc) o.bootstrap_timeout_s = atoi(argv[++i]);

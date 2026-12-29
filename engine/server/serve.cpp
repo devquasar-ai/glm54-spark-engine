@@ -366,6 +366,7 @@ struct Flight {
   int decoded = 0, runs = 0, batched = 0;
   // the MTP's drafts of the tokens after out.back() (the prefill's last step or the last verify step drafted them)
   std::vector<int32_t> drafts;
+  float lead[model::kMaxDrafts] = {};  // SampleOut::lead
   long looked = 0, look_ok = 0;  // of the drafts below, the looked-up ones
   long steps = 0, verified = 0, accepted = 0;  // its verify steps, drafts fed, drafts accepted
 };
@@ -835,6 +836,7 @@ class Server {
     tokens(f.rq, first, 0);
     f.out.push_back(tok0);
     f.drafts.assign(first.draft[0], first.draft[0] + std::clamp(first.drafts, 0, model::kMaxDrafts));
+    std::copy(first.lead[0], first.lead[0] + model::kMaxDrafts, f.lead);
     if (stop_id(f, tok0)) return ended(f, fe::kStop);
     if ((int)f.out.size() >= (int)h.max_new_tokens) return ended(f, fe::kLength);
     return kGoDecode;
@@ -893,6 +895,7 @@ class Server {
       x.sp = f.sp;
       x.n_draft = (int)std::min<size_t>(f.drafts.size(), model::kMaxDrafts);
       std::copy(f.drafts.begin(), f.drafts.begin() + x.n_draft, x.draft);
+      std::copy(f.lead, f.lead + model::kMaxDrafts, x.lead);
       x.gate = S.gate;
       if (g_spec.oracle) {  // tests: the tokens after out.back() as the same request gave them before
         const auto it = oracle_.find(oracle_key(f));
@@ -954,7 +957,7 @@ class Server {
       Session& S = sess_.at(f.rq.h.session_id);
       f.dec_s += dt, f.decoded += x.sampled, ++f.runs;
       f.steps += x.steps, f.verified += x.verified, f.accepted += x.accepted, f.looked += x.looked, f.look_ok += x.look_ok;
-      if (spec) S.gate = x.gate, f.drafts.assign(x.draft, x.draft + x.n_draft);
+      if (spec) S.gate = x.gate, f.drafts.assign(x.draft, x.draft + x.n_draft), std::copy(x.lead, x.lead + model::kMaxDrafts, f.lead);
       if (n > 1) f.batched += x.sampled;
       if (x.fed > 0) {  // the history: the token it started from, and the samples fed after it
         S.hist.push_back(e[k].token);

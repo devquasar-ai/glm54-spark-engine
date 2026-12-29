@@ -16,23 +16,23 @@ Measured on the same four Sparks as our [vLLM recipe](https://github.com/devquas
 
 | | This engine | vLLM recipe |
 |---|---:|---:|
-| One user, with drafts | 24-29 tok/s; about 40 when copying text | 21.5 tok/s |
-| One user, without drafts | 20 tok/s | 12.3 tok/s |
-| Reading a prompt of about 4,000 tokens | 675 tok/s | about 330 tok/s |
+| One user, with drafts | 27-35 tok/s; 39-50 when copying text | 21.5 tok/s |
+| One user, without drafts | 21 tok/s | 12.3 tok/s |
+| Reading a prompt of about 4,000 tokens | 660-690 tok/s | about 330 tok/s |
 | Reading a prompt of about 505,000 tokens | 525 tok/s (16 min) | not possible (262,144 at most) |
 | Longest conversation | 524,288 tokens | 262,144 tokens |
 | Start | about 25 s | about 6 min |
 
-Several users at once (measured before the latest speed-ups), short prompts, 200 tokens each. The vLLM figures come from another set of prompts, so compare them roughly:
+Several users at once, short prompts, 200 tokens each. The vLLM figures come from another set of prompts, so compare them roughly:
 
 | Users | Each | Together | vLLM together |
 |---:|---:|---:|---:|
-| 1 | 26.7 tok/s | 26.3 tok/s | 12.8 tok/s |
-| 2 | 17.4 | 33.8 | 19.2 |
-| 4 | 10.0 | 38.2 | 25.8 |
-| 8 | 6.0 | 46.7 | 36.6 |
-| 16 | 3.3 | 52.0 | 47.1 |
-| 32 | 1.7 | 52.3 | 62.2 |
+| 1 | 25.2 tok/s | 25.4 tok/s | 12.8 tok/s |
+| 2 | 17.8 | 35.6 | 19.2 |
+| 4 | 11.3 | 44.2 | 25.8 |
+| 8 | 7.2 | 49.3 | 36.6 |
+| 16 | 3.6 | 51.1 | 47.1 |
+| 32 | 1.8 | 52.4 | 62.2 |
 
 With about 30 users or more, vLLM produces more in total.
 

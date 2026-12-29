@@ -29,6 +29,7 @@
 #include "comm/ring.h"
 #include "common/check.h"
 #include "model/model.h"
+#include "model/spec.h"
 #include "weights/loader.h"
 using namespace glm::model;
 static double now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
@@ -104,6 +105,8 @@ int main(int argc, char** argv) {
     else if (s == "--weights") weights = argv[++a];
     else if (s == "--max-ctx") mo.max_ctx = atoi(argv[++a]);
     else if (s == "--drafts") mo.drafts = atoi(argv[++a]);
+    else if (s == "--draft-head") mo.draft_head_q4 = std::string(argv[++a]) == "q4";
+    else if (s == "--cross") co.cross = atoi(argv[++a]);
     else if (s == "--page") mo.page = atoi(argv[++a]);
     else if (s == "--slots") mo.slots = atoi(argv[++a]);
     else if (s == "--chunk") mo.prefill_rows = atoi(argv[++a]);
@@ -499,6 +502,112 @@ int main(int argc, char** argv) {
           best = std::min(best, now() - t1);
         }
         if (!rk) std::printf("ppsweep: %d tokens from %d, %d pieces, %d blocks: %.0f ms (best of 2), %.0f tok/s\n", M, ctx, pc, bl, best * 1e3, M / best), std::fflush(stdout);
+      }
+    } else if (mode == "gated") {  // gated TOKENS N C1 DROW [plain.i32]: the drafts chosen by the gate, up to --drafts; checked against a plain run's text
+      const auto tok = file<int32_t>(argv[a++]);
+      const int N = atoi(argv[a++]), M = (int)tok.size();
+      SpecCost cost;
+      cost.c1 = atof(argv[a++]), cost.drow = atof(argv[a++]);
+      const auto plain = file<int32_t>(argv[a++]);
+      SpecGate g(mo.drafts);
+      m.reset_slot(0), m.drain(), ring.barrier();
+      SampleOut o = m.wait(m.prefill(0, 0, M, tok.data(), &greedy));
+      std::vector<int32_t> out{o.row[o.accepted[0] >= 0 ? o.accepted[0] : o.rows - 1].token};
+      double t = now();
+      int steps = 0, rows = 0, passes = 0, p = M;
+      while ((int)out.size() <= N) {
+        const int av = o.drafts, k = g.choose(cost, av, o.lead[0]);
+        g.chose(av, k);
+        Batch b;
+        b.R = k + 1, b.spec = 1, b.passes = g.passes();
+        for (int r = 0; r <= k; ++r) b.tokens[r] = r ? o.draft[0][r - 1] : out.back(), b.pos[r] = p + r;
+        float ld[kMaxDrafts];
+        std::copy(o.lead[0], o.lead[0] + kMaxDrafts, ld);
+        const int d0 = o.draft[0][0];
+        o = m.wait(m.launch(b));
+        const int c = o.accepted[0];
+        g.update(k, c, k ? -1 : (int)(d0 == o.row[0].token), ld);
+        for (int r = 0; r <= c; ++r) out.push_back(o.row[r].token);
+        p += c + 1, ++steps, rows += k, passes += b.passes;
+      }
+      t = now() - t;
+      size_t eq = 0;
+      while (eq < plain.size() && eq < out.size() && plain[eq] == out[eq]) ++eq;
+      const bool ok = eq == std::min(plain.size(), out.size());
+      fails += !ok;
+      if (!rk) std::printf("%s gated: up to %d drafts, cost %.0f + %.0f: %.2f tok/s, %.2f tokens and %.1f ms a step, %.2f drafts checked of %.2f; %s (%zu tokens)\n", ok ? "PASS" : "FAIL", mo.drafts, cost.c1, cost.drow,
+                           (out.size() - 1) / t, (out.size() - 1.) / steps, t * 1e3 / steps, (double)rows / steps, (double)passes / steps, ok ? "the plain text" : "ANOTHER TEXT", eq);
+    } else if (mode == "graphs") {  // graphs: what the recorded steps take, 1 .. 12 rows with 1 .. --drafts passes
+      m.fill_cache(0, 2048, 7);
+      const double a0 = avail_gib(), t = now();
+      int n = 0;
+      for (int R = 1; R <= 12; ++R)
+        for (int P = 1; P <= mo.drafts; ++P, ++n) {
+          Batch b;
+          b.R = R, b.passes = P;
+          for (int r = 0; r < R; ++r) b.tokens[r] = 1000 + 37 * r, b.pos[r] = 2000 + r;
+          for (int i = 0; i < 3; ++i) m.wait(m.launch(b));
+        }
+      if (!rk) std::printf("graphs: %d of them in %.1f s, %.2f GiB\n", n, now() - t, a0 - avail_gib());
+    } else if (mode == "leads") {  // leads TOKENS N OUT: --drafts K each step, all verified; a line a step: accepted, K leads
+      const auto tok = file<int32_t>(argv[a++]);
+      const int N = atoi(argv[a++]), M = (int)tok.size(), K = mo.drafts;
+      std::ofstream f(argv[a++]);
+      m.reset_slot(0), m.drain(), ring.barrier();
+      SampleOut o = m.wait(m.prefill(0, 0, M, tok.data(), &greedy));
+      int32_t last = o.row[o.accepted[0] >= 0 ? o.accepted[0] : o.rows - 1].token;
+      const double t = now();
+      int steps = 0;
+      for (int p = M, n = 0; n < N; ++steps) {
+        Batch b;
+        b.R = K + 1, b.spec = 1, b.passes = K;
+        for (int r = 0; r <= K; ++r) b.tokens[r] = r ? o.draft[0][r - 1] : last, b.pos[r] = p + r;
+        float ld[kMaxDrafts];
+        std::copy(o.lead[0], o.lead[0] + K, ld);
+        o = m.wait(m.launch(b));
+        const int c = o.accepted[0];
+        if (!rk) {
+          f << c;
+          for (int k = 0; k < K; ++k) f << ' ' << ld[k];
+          f << '\n';
+        }
+        p += c + 1, n += c + 1, last = o.row[c].token;
+      }
+      if (!rk) std::printf("leads: %d steps, %.1f ms a step\n", steps, (now() - t) * 1e3 / steps);
+    } else if (mode == "windows") {  // windows CTX R,R.. w1:w2:w3:w4:full:row:row3:gbps:early:quit ...: the settings in turn, twice over
+      const int ctx = atoi(argv[a++]);
+      std::vector<int> rows;
+      for (char* t = strtok(argv[a++], ","); t; t = strtok(nullptr, ",")) rows.push_back(atoi(t));
+      m.fill_cache(0, ctx, 7);
+      std::vector<std::string> sets;
+      while (a < argc && std::strchr(argv[a], ':')) sets.push_back(argv[a++]);
+      std::vector<double> best(sets.size() * rows.size(), 1e9);
+      for (int turn = 0; turn < 2; ++turn)
+        for (size_t s = 0; s < sets.size(); ++s) {
+          Model::Windows w;
+          int early = 0, quit = 1;
+          std::sscanf(sets[s].c_str(), "%f:%f:%f:%f:%f:%f:%f:%f:%d:%d", &w.us[0], &w.us[1], &w.us[2], &w.us[3], &w.full, &w.row, &w.row3, &w.gbps, &early, &quit);
+          w.early = early, w.quit = quit;
+          m.set_windows(w);
+          for (size_t q = 0; q < rows.size(); ++q) {
+            Batch b;
+            b.R = rows[q], b.passes = 0;
+            for (int r = 0; r < b.R; ++r) b.tokens[r] = 1000 + 37 * r, b.pos[r] = ctx - 32 + r;
+            for (int i = 0; i < 3; ++i) m.wait(m.launch(b));
+            ring.barrier();
+            const int S = 16;
+            const double t1 = now();
+            uint64_t n = 0;
+            for (int i = 0; i < S; ++i) n = m.launch(b);
+            m.wait(n);
+            double& d = best[s * rows.size() + q];
+            d = std::min(d, (now() - t1) * 1e3 / S);
+          }
+        }
+      if (!rk) for (size_t s = 0; s < sets.size(); ++s) {
+        std::printf("windows: %-44s", sets[s].c_str());
+        for (size_t q = 0; q < rows.size(); ++q) std::printf("  %d rows %.2f ms", rows[q], best[s * rows.size() + q]);
+        std::printf("\n");
       }
     } else if (mode == "bench") {
       const int ctx = atoi(argv[a++]);
