@@ -5,6 +5,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cerrno>
 #include <cstring>
 #include <ctime>
@@ -85,17 +86,18 @@ uint64_t Disk::kept_check(const std::string& base, uint64_t run_id, size_t page_
   return 0;
 }
 
-Disk::Disk(const std::string& base, int pages, size_t page_bytes, bool reuse, uint64_t run_id)
+Disk::Disk(const std::string& base, int pages, size_t page_bytes, int kept, uint64_t run_id)
     : base_(base), path_(base + ".spill"), pages_(pages), page_bytes_(page_bytes), run_id_(run_id), hash_(pages, 0) {
+  const bool reuse = kept > 0;
   std::string why;
   const std::string dir = keepfile::dir_of(path_);
   mkdir(dir.c_str(), 0700);
   if (!keepfile::private_dir(dir, &why)) die("disk tier: %s", why.c_str());
   if (reuse) {  // the hashes the index holds
     std::vector<uint8_t> f;
-    if (!keepfile::read_private(base + ".index", 64ull << 20, &f, &why) || f.size() != sizeof(IndexHeader) + 8ull * pages)
+    if (!keepfile::read_private(base + ".index", 64ull << 20, &f, &why) || f.size() != sizeof(IndexHeader) + 8ull * kept)
       die("disk tier: %s.index went away", base.c_str());
-    std::memcpy(hash_.data(), f.data() + sizeof(IndexHeader), 8ull * pages);
+    std::memcpy(hash_.data(), f.data() + sizeof(IndexHeader), 8ull * std::min(kept, pages));
   }
   unlink((base + ".index").c_str());
   unlink((base + ".index.new").c_str());
@@ -106,7 +108,9 @@ Disk::Disk(const std::string& base, int pages, size_t page_bytes, bool reuse, ui
   if (fd_ < 0 && direct_) direct_ = false, fd_ = open(path_.c_str(), flags, 0600);
   if (fd_ < 0) die("disk tier: %s: %s", path_.c_str(), std::strerror(errno));
   if (!keepfile::private_file(fd_, path_, &why)) die("disk tier: %s", why.c_str());
-  if (!reuse) {
+  if (kept > pages && ftruncate(fd_, (off_t)pages * (off_t)page_bytes) != 0)
+    die("disk tier: %s: cannot shorten: %s", path_.c_str(), std::strerror(errno));
+  if (kept < pages) {
     const int rc = posix_fallocate(fd_, 0, (off_t)pages * (off_t)page_bytes);
     if (rc != 0) die("disk tier: %s: cannot reserve %.1f GiB: %s", path_.c_str(), pages * (double)page_bytes / (1 << 30),
                      std::strerror(rc));

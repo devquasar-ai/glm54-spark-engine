@@ -35,6 +35,10 @@ The cache in memory is shared by all conversations and is sized at the start fro
 583,680 tokens, 5.88 GiB on each Spark. One conversation of full length fits, with about 59,000 tokens left for others. When the cache is
 full, idle conversations move to SSD and come back when they continue.
 
+A planned stop keeps them all: the engine writes the conversations still in memory to SSD, every Spark saves a hash of each page, and the front end saves the
+conversations' text, by which a follow-up is matched. The next start takes them back only if all four Sparks hold files of the same stop, build and weights, and
+each page's hash is checked when it is read.
+
 ## Images
 A picture goes through GLM-5.4's own image encoder (24 layers, 1.3 GB), which turns every 28 x 28 pixels into one row of 6,144 numbers. In
 the language model such a row takes the place of a token's embedding.

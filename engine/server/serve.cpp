@@ -440,14 +440,14 @@ class Server {
     keepfile::Reader r{f.data() + sizeof hd, (size_t)hd.body_bytes};
     const double wall = unix_now();
     size_t positions = 0;
-    int n = 0, old = 0;
+    int n = 0, old = 0, lost = 0;
     for (int i = 0; i < hd.n_sess && r.ok; ++i) {
       const uint64_t id = r.get<uint64_t>();
       Session s;
       s.used = r.get<uint64_t>();
       s.t_used = r.get<double>();
       const int nh = r.get<int32_t>(), np = r.get<int32_t>();
-      if (!r.ok || nh < 0 || nh > cap_ || np != pages_for(nh)) {
+      if (!r.ok || nh < 0 || np != pages_for(nh)) {
         r.ok = false;
         break;
       }
@@ -455,10 +455,13 @@ class Server {
       for (int32_t& t : s.hist) t = r.get<int32_t>();
       s.disk.resize(np);
       for (int32_t& p : s.disk) p = r.get<int32_t>();
-      bool ok = r.ok && id && !sess_.count(id);
+      bool ok = r.ok && id && !sess_.count(id) && nh <= cap_;
       for (const int32_t t : s.hist) ok = ok && t >= 0 && (t < model::kVocabUsed || t >= model::kImageId);
       for (const int32_t p : s.disk) ok = ok && p >= 0 && p < (int)down_.size() && down_[p] == 0;
-      if (!ok) continue;
+      if (!ok) {  // longer than this start allows, or past the end of a smaller file
+        ++lost;
+        continue;
+      }
       if (wall - s.t_used > o_.keep_age_s) {
         ++old;
         continue;
@@ -476,7 +479,8 @@ class Server {
       return;
     }
     clock_ = std::max(clock_, hd.clock);
-    std::printf("serve: kept sessions: %d back on disk (%zu positions), %d past their age dropped\n", n, positions, old);
+    std::printf("serve: kept sessions: %d back on disk (%zu positions), %d past their age dropped, %d that no longer fit\n", n, positions, old,
+                lost);
   }
 
  private:

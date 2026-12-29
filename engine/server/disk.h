@@ -18,8 +18,9 @@ class Disk {
   // geometry, at most max_age_s old, with its file beside it (pages: its size), else 0 with *why ("": no index).
   static uint64_t kept_check(const std::string& base, uint64_t run_id, size_t page_bytes, double max_age_s,
                              int* pages, std::string* why);
-  // Opens (reuse: the kept file as it is, its hashes from the index) or creates base.spill; removes the index.
-  Disk(const std::string& base, int pages, size_t page_bytes, bool reuse, uint64_t run_id);
+  // Opens (kept > 0: the kept file of that many pages, its hashes from the index, cut or grown to `pages`) or creates
+  // base.spill; removes the index.
+  Disk(const std::string& base, int pages, size_t page_bytes, int kept, uint64_t run_id);
   ~Disk();
   Disk(const Disk&) = delete;
   Disk& operator=(const Disk&) = delete;
