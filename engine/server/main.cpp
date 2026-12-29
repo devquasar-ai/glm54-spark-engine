@@ -303,10 +303,9 @@ int main(int argc, char** argv) {
     uint64_t pages = mine[0];
     bool reuse = gen != 0;
     for (const auto& x : all) pages = std::min(pages, x[0]), reuse = reuse && x[1] == gen && x[2] == (uint64_t)kpages;
-    reuse = reuse && (uint64_t)kpages <= std::max<uint64_t>(pages, kpages) && kpages > 0;
-    if (reuse) pages = kpages;
+    reuse = reuse && kpages > 0 && pages > 0;  // of another size: cut or grown, sessions past the new end are dropped
     if (pages > 0) {
-      disk = std::make_unique<Disk>(base, (int)pages, page_bytes, reuse, id);
+      disk = std::make_unique<Disk>(base, (int)pages, page_bytes, reuse ? kpages : 0, id);
       kept_gen = reuse ? gen : 0;
     } else {
       unlink((base + ".index").c_str());

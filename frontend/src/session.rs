@@ -22,6 +22,11 @@ const MIN_SHARED: usize = 64;
 /// A request continues a session in place when the shared text reaches this close to the end of
 /// the session's prompt; the encoding may rewrite the tail of the prompt (DeepSeek's rewrote `<think>` as `</think>`; GLM-5.3's and altar-1's do not).
 const PROMPT_SLACK: usize = 16;
+/// An idle session is also taken over, not forked, when that costs it at most this many tokens at its end and at most
+/// 1/TAKE_SHARE of what is shared. An agent's checks each send the last one's prompt with another end: forks would leave a
+/// full copy of every one, which then goes to the SSD. If the old end is needed after all, reading it again takes a second or two.
+const TAKE_TOKENS: usize = 1024;
+const TAKE_SHARE: usize = 8;
 
 struct Session {
     text: String,
@@ -328,7 +333,8 @@ impl SessionTable {
                     images_at.push((s.ends.partition_point(|&e| e <= m.0) as u32, m.2));
                 }
                 let ids = s.ids[..cut.1].to_vec();
-                let in_place = !s.busy && shared + PROMPT_SLACK >= s.prompt_len;
+                let lost = s.ids.len() - cut.1;
+                let in_place = !s.busy && (shared + PROMPT_SLACK >= s.prompt_len || (lost <= TAKE_TOKENS && lost * TAKE_SHARE <= cut.1));
                 let plan = if in_place {
                     Plan { session_id: sid, base_session_id: 0, reused: cut.1, ids, images: Vec::new(), matched: 0, shared: 0, common: 0 }
                 } else {
@@ -460,6 +466,45 @@ mod tests {
     }
 
     #[test]
+    fn checks_that_differ_at_the_end_share_one_session() {
+        let Ok(tok) = Tokenizer::from_file(TOKENIZER) else { return };
+        let mut t = SessionTable::new(64, 1 << 20);
+        let rules = "Decide whether the command may run. Read the rules first.\n".repeat(400);
+        let check = |n: usize, end: &str| {
+            let log: String = (0..n).map(|i| format!("<|user|>step {i}: ls -la /data/{i}")).collect();
+            format!("[gMASK]<sop><|system|>{rules}{log}<|user|>{end}<|assistant|><think>")
+        };
+        let mut first = 0;
+        for n in 0..20 {
+            let c = check(n, &format!("May it run command {n}?"));
+            let (p, _) = t.plan(&c, &[], &tok, 1);
+            assert_eq!(p.ids, tok.encode(&c), "the ids are a cold run's");
+            if n == 0 {
+                first = p.session_id;
+            } else {
+                assert_eq!((p.session_id, p.base_session_id), (first, 0));
+                assert!(p.reused > 4000 && p.reused < p.ids.len());
+            }
+            t.finish(p.session_id, &c, &p.ids, &tok.encode("Yes."), &tok);
+        }
+        assert_eq!(t.len(), 1);
+        // a session in use is never taken over
+        let (x, _) = t.plan(&check(20, "a"), &[], &tok, 1);
+        let (y, _) = t.plan(&check(20, "b"), &[], &tok, 1);
+        assert_eq!((x.session_id, y.base_session_id), (first, first));
+        assert_ne!(y.session_id, first);
+        t.finish(x.session_id, &check(20, "a"), &x.ids, &tok.encode("Yes."), &tok);
+        // nor one that would lose much: a long end of its own
+        let long = check(20, &"a long question of its own ".repeat(400));
+        let (z, _) = t.plan(&long, &[], &tok, 1);
+        let zid = z.session_id;
+        t.finish(zid, &long, &z.ids, &tok.encode("Yes."), &tok);
+        t.sessions.retain(|&id, _| id == zid);
+        let (w, _) = t.plan(&check(20, "another"), &[], &tok, 1);
+        assert_eq!(w.base_session_id, zid);
+    }
+
+    #[test]
     fn the_plan_says_where_it_starts() {
         let Ok(tok) = Tokenizer::from_file(TOKENIZER) else { return };
         let mut t = SessionTable::new(8, 1 << 20);
@@ -468,7 +513,7 @@ mod tests {
         let conv = |time: &str, msg: &str| {
             format!("[gMASK]<sop><|system|>{body}Current date and time: Monday, October 12, 2026 at {time}\n\n## Tools\n\nnone<|user|>{msg}<|assistant|><think>")
         };
-        let a = conv("09:14:08 AM", "fix the build");
+        let a = conv("09:14:08 AM", &"fix the build ".repeat(200));
         let (pa, _) = t.plan(&a, &[], &tok, 1);
         assert_eq!(pa.describe(a.len()), format!("session {}, new: no session shares a byte", pa.session_id));
         t.finish(pa.session_id, &a, &pa.ids, &tok.encode("Done."), &tok);

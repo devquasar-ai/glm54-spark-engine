@@ -49,6 +49,8 @@ All measurements, by task, number of users, conversation length and pictures: [d
   about 11 KB on each Spark, for all 106 layer passes.
 - **Idle conversations move to SSD:** when memory runs short they are written to SSD instead of being dropped, and come back in about a
   second instead of being read again.
+- **Kept over a stop and start:** `glm54.sh stop` writes the conversations in memory to SSD too, and the next start finds them all again.
+  Those unused for 7 days are dropped (`KEEP_DAYS`).
 - **Follow-ups reuse the cache:** in a 212,000-token conversation the first token came after 0.2 s.
 
 | Where | Holds | Size |
@@ -84,7 +86,7 @@ Both SSD limits can be changed: [docs/SETUP.md](docs/SETUP.md).
 - Exactly four Sparks in a ring, and nothing else large running on them.
 - At most 16 conversations are written in one step; more take turns.
 - Prompts are read one after another, so a short question waits while a long prompt is being read.
-- Conversations, in memory and on SSD, are gone after the server is stopped. Encoded pictures stay.
+- Conversations are kept over `glm54.sh stop`, not over a crash or power cut, and not when the engine is updated. Then they are read again.
 
 ## Use it
 [docs/SETUP.md](docs/SETUP.md) has every step, from cabling to the first request. In short:
