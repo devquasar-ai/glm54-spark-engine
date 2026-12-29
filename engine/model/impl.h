@@ -114,7 +114,7 @@ struct PfState {  // device: how far a layer's windows got
 // Window w of layer `layer` (1: the FFN all-reduce before it, 2: its x-projection's all-gather, 3: its attention,
 // 4: its o_proj all-reduce): prefetch from the window's first unread target on, budget_us at the pace; ends early
 // once the window's collective has arrived (arrived, finished: the channel's counters; null for the attention).
-void l2pf_window(const PfTarget (&t)[kPfTargets], int layer, int window, float budget_us,
+void l2pf_window(const PfTarget (&t)[kPfTargets], int layer, int window, float budget_us, float gbps,
                  const unsigned long long* arrived, const unsigned long long* finished, PfState* state, cudaStream_t s);
 
 // Synthetic weights (bind.cu): allocations kept here so the model can free them.
@@ -134,6 +134,7 @@ struct Model::Impl {
   bool bound = false;
   size_t wbytes = 0;
   bool l2pf_on = true;
+  Model::Windows win;
   std::unique_ptr<detail::Synth, detail::SynthFree> synth;
 
   // weights
@@ -141,6 +142,7 @@ struct Model::Impl {
   detail::MtpW mtp;
   const uint16_t *embed = nullptr, *norm_w = nullptr;  // the embedding row-major [38720][6144] (a row lookup)
   detail::Proj head;                                          // [38720][6144] BF16
+  detail::Proj dhead;                                         // the drafts' NVFP4 copy (make_draft_head), or none
   const uint32_t* rope = nullptr;
   int rope_positions = 0;
   const uint16_t *gate_w[kCycles] = {}, *gate_b[kCycles] = {};  // the loop's damping gates
@@ -180,6 +182,7 @@ struct Model::Impl {
   comm::glm::Cand *m_cand, *m_best;     // local top-1 and the exchanged draft, per row
   comm::glm::Cand* m_all;               // Model::mtp_forced: pass 1's draft of every row
   int32_t* m_draft;                     // [kMaxDrafts][kMaxSess]
+  float* m_lead;                        // the same: SampleOut::lead
   int32_t *m_sel, *m_acc;               // per session: its chain row, its accepted drafts (ops::mtp_tokens)
   // the chain, a row a session (ops::mtp_select): hidden (the MTP's output), normed rows, top-2048 (pass 1's,
   // shared), tokens, positions, slots
@@ -201,9 +204,8 @@ struct Model::Impl {
   std::map<uint64_t, cudaGraphExec_t> graphs;
   std::map<uint64_t, bool> warm;
   int step_nsess = 1, step_passes = 0;  // the step being launched (its graph's key)
-  uint64_t gkey(int R) const {
-    return (uint64_t)opt.tune << 32 | (uint64_t)step_passes << 16 | (uint64_t)(step_passes ? step_nsess : 0) << 8 |
-           (uint64_t)R;
+  uint64_t gkey(int R, int passes) const {
+    return (uint64_t)opt.tune << 32 | (uint64_t)passes << 16 | (uint64_t)(passes ? step_nsess : 0) << 8 | (uint64_t)R;
   }
 
   // side streams: l2pf (sc); events for fork/join
@@ -267,8 +269,10 @@ struct Model::Impl {
   // loop window into wk, wn if given), else read
   void layer(int i, int R, const int32_t* pos, const int32_t* rr, const int32_t* slot, uint16_t* h_, uint16_t* xn_, uint32_t* kk, int* nn,
              uint32_t* wk, int* wn, const uint16_t* next_norm, bool index_on, Sink* sink, uint32_t flags);
-  void forward(int R, uint32_t flags, Sink* sink);
-  cudaGraphExec_t graph(int R);
+  void forward(int R, uint32_t flags, Sink* sink, bool chained);
+  template <class F>
+  void run(uint64_t key, bool replay, F&& work);  // work, recorded once and replayed
+
   void l2pf(int window, int i, int R);
   void embed_rows(const int32_t* tok, const int32_t* pos, int R, bool zero_pos0, uint16_t* out);
   void dump_rows(Sink* sink, int L, const char* name, const int32_t* pos_dev, int R, const void* dev, size_t row_bytes);
@@ -284,6 +288,8 @@ struct Model::Impl {
   void drafts(int R, int nsess, int passes, uint32_t flags, Sink* sink, bool publish);
   // the head on n normed rows, its greedy top-1 exchanged into m_best
   void mtp_top1(int n, const uint16_t* xn_rows);
+  void make_draft_head();
+  void chain(int nsess, int from, int to, bool publish = false);
   // the MTP layer's input for n rows: x = eh_proj([enorm(e) | hnorm(hid)]) all-gathered into out [n][6144] (x12
   // [n][12288] scratch); e, hid [n][6144] bf16. Decode (n <= 16: a GEMV) or prefill (pf_proj).
   void mtp_project(int n, const uint16_t* e, const uint16_t* hid, uint16_t* x12, uint16_t* out);

@@ -64,13 +64,13 @@ void pick_keys(const int32_t* sel, const uint32_t* keys, const int* n, uint32_t*
 void mtp_select(const StepIn* in, const int32_t* sel, int nsess, const int32_t* pos, const uint16_t* h, const uint16_t* xn,
                 const int* topk, uint16_t* ch, uint16_t* cxn, int* ctopk, int32_t* cpos, int32_t* cslot, int32_t* crr,
                 cudaStream_t s, bool pdl);
-// After a pass's head: tok[r] = its draft (best[r].i), pos[r] += 1, draft_k[r] = the draft.
-void mtp_next(const comm::glm::Cand* best, int R, int32_t* tok, int32_t* pos, int32_t* rr, int32_t* draft_k, cudaStream_t s, bool pdl);
-// local argmax of this rank's logits [R][38720] (ids >= kVocabUsed masked; ties to the lowest id) as global ids
+// After a pass's head: tok[r] = its draft (best[2r].i), pos[r] += 1, draft_k[r] = the draft, lead_k[r] = its logit less the runner-up's.
+void mtp_next(const comm::glm::Cand* best, int R, int32_t* tok, int32_t* pos, int32_t* rr, int32_t* draft_k, float* lead_k, cudaStream_t s, bool pdl);
+// the local best and second (out [R][2]) of this rank's logits [R][38720] (ids >= kVocabUsed masked; ties to the lowest id) as global ids
 void local_top1(const float* logits, int R, int vocab0, comm::glm::Cand* out, cudaStream_t s, bool pdl);
 // The step's drafts (draft [kMaxDrafts][kMaxSess]) and accepted counts (acc [kMaxSess]) into its SampleOut, then its
 // seq (the publish of a step with draft passes).
-void publish(SampleOut* outs, const StepIn* in, const int32_t* draft, const int32_t* acc, int ndraft, int nsess,
+void publish(SampleOut* outs, const StepIn* in, const int32_t* draft, const float* lead, const int32_t* acc, int ndraft, int nsess,
              cudaStream_t s, bool pdl);
 
 // Prefill's sublayer ends on a reduce-scattered quarter: h = bf16(res + a), one rounding (decision 8; round2:

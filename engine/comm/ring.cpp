@@ -715,6 +715,22 @@ void Ring::Impl::post_direct(uint64_t seq, uint32_t n, uint32_t op) {
       {{&to_next[0], &to_next[split ? 1 : 0]}, L.from_prev[p], L.flag(p, kFromPrevA), L.flag(p, kFromPrevB), true},
       {{&to_prev[0], &to_prev[split ? 1 : 0]}, L.from_next[p], L.flag(p, kFromNextA), L.flag(p, kFromNextB), false},
   };
+  if (opt.cross && op == kOpAllExchange) {
+    Seg a[2], b[2];
+    for (int i = 0; i < 2; ++i) direct_segs(op, rank, sides[i].to_next, n, opt.rs_slow_pct, a[i], b[i]);
+    for (int part = 0; part < 2; ++part)
+      for (int i = 0; i < 2; ++i) {
+        const Side& sd = sides[i];
+        const Seg& g = part ? b[i] : a[i];
+        Link& l = (sd.to_next ? to_next : to_prev)[split ? i ^ part : i];
+        Chain c;
+        c.write(l, mine + g.off, g.len, sd.buf + g.off);
+        c.set_flag(l, 0, seq, n, op, part ? sd.fb : sd.fa);
+        post_chain(l, c.wr, c.n);
+      }
+    st.posted++;
+    return;
+  }
   for (Side& sd : sides) {
     Seg a, b;
     direct_segs(op, rank, sd.to_next, n, opt.rs_slow_pct, a, b);
@@ -745,7 +761,9 @@ void Ring::Impl::post_direct(uint64_t seq, uint32_t n, uint32_t op) {
 void Ring::Impl::post_relay(bool to_prev_side, uint64_t seq, uint32_t n, uint32_t op) {
   const int p = seq % kSlots;
   const Seg r = relay_seg(op, rank, to_prev_side, n, opt.rs_slow_pct);
-  const int d = op == kOpReduceScatter ? 1 - opt.relay_domain : opt.relay_domain;
+  const int d = op == kOpReduceScatter ? 1 - opt.relay_domain
+                : opt.cross            ? (to_prev_side ? 1 : 0) ^ (opt.cross == 1 ? 1 : 0)
+                                       : opt.relay_domain;
   Chain c;
   if (to_prev_side) {
     Link& l = to_prev[d];

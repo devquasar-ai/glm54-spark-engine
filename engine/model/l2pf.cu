@@ -12,7 +12,6 @@ namespace {
 
 constexpr uint32_t kChunk = 8192;
 constexpr int kRanges = 4 * kPfTargets;
-constexpr float kGbps = 200;  // the pace (the DeepSeek engine's: no fill cost at ~175 in small bursts)
 
 struct Queue {
   const uint8_t* p[kRanges];
@@ -76,7 +75,7 @@ __global__ void __launch_bounds__(32) k_l2pf(const __grid_constant__ Queue q, in
 
 }  // namespace
 
-void l2pf_window(const PfTarget (&t)[kPfTargets], int layer, int window, float budget_us,
+void l2pf_window(const PfTarget (&t)[kPfTargets], int layer, int window, float budget_us, float gbps,
                  const unsigned long long* arrived, const unsigned long long* finished, PfState* state, cudaStream_t s) {
   if (!arrived != !finished) die("l2pf_window: arrived and finished go together");
   // a window's first target not yet read by the step: 1 (before the layer) the x-projection; 2 (its all-gather)
@@ -97,7 +96,7 @@ void l2pf_window(const PfTarget (&t)[kPfTargets], int layer, int window, float b
     if (i < kFrom[window]) first = c;
   }
   if (first >= c || budget_us <= 0) return;
-  const uint32_t ns_chunk = (uint32_t)(kChunk / kGbps + 0.5f), budget = (uint32_t)(budget_us * 1000 / ns_chunk);
+  const uint32_t ns_chunk = (uint32_t)(kChunk / gbps + 0.5f), budget = (uint32_t)(budget_us * 1000 / ns_chunk);
   k_l2pf<<<1, 32, 0, s>>>(q, layer, first, budget, ns_chunk, arrived, finished, state);
   CUDA_CHECK(cudaGetLastError());
 }

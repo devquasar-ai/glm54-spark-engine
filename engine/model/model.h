@@ -34,7 +34,7 @@
 namespace glm::model {
 
 inline constexpr int kTopLogprobs = 20;  // top logprobs a row, at most
-inline constexpr int kMaxDrafts = 5;     // MTP draft passes a step (and drafts a verify step a session), at most
+inline constexpr int kMaxDrafts = 12;    // MTP draft passes a step (and drafts a verify step a session), at most
 inline constexpr int kMaxPages = 65536;  // Options::slots with paged caches (Options::page), at most
 
 // How a session's rows are sampled; every rank must pass the same.
@@ -64,6 +64,7 @@ struct SampleOut {
   // Session s's chain starts at its row c = (its first row) + accepted[s]: row c's sample is the token after position
   // pos[c] (the bonus of a verify step), and draft[s][k], pass k + 1's greedy token, drafts position pos[c] + k + 2.
   int32_t draft[kMaxSess][kMaxDrafts];
+  float lead[kMaxSess][kMaxDrafts];  // how far the draft's logit leads the runner-up's: its confidence (spec.h)
   // Session s's drafts accepted (Batch::spec: its rows after the first while each equals the row before it's sample),
   // or its rows - 1 (a plain step: every row's input is given); with no draft passes, -1.
   int32_t accepted[kMaxSess];
@@ -164,6 +165,7 @@ struct Options {
   bool l2pf = true;      // the paced L2 prefetch of the next weights during collectives and attention
   int drafts = 0;        // MTP draft passes after each step's sample, 0..kMaxDrafts (0: no MTP work at all); a
                          // step may run fewer (Batch::passes)
+  bool draft_head_q4 = true;  // the draft passes read an NVFP4 copy of the head (134 MB a rank)
   int prefill_rows = 4096;  // rows a prefill chunk, at most (<= kMaxChunk)
   int prefill_pieces = 2;   // kTunePfOverlap: pieces a chunk (1-8), each of a multiple of 64 rows (2: measured best)
   int prefill_min_piece = 512;  // kTunePfOverlap: rows of a piece at least (chunks of fewer than twice that: one piece)
@@ -281,6 +283,17 @@ class Model {
   double step_bytes(double experts, bool with_mtp = false) const;
   // Turn the paced L2 prefetch on or off (drops the captured graphs; Options::l2pf must have made its stream).
   void set_l2pf(bool on);
+  // The prefetch windows' budgets (microseconds at one row; 0: that window off) and pace (GB/s); drops the graphs.
+  struct Windows {
+    float us[4] = {36.f, 0.f, 50.f, 36.f};  // before a layer, its x-projection's all-gather, its attention, o_proj's all-reduce
+    float full = 16.f;                       // more for the attention of a pass that runs the indexer
+    float row = 0.f;                         // more a further row for the two all-reduces
+    float row3 = 4.f;                        // and for the attention's
+    float gbps = 200.f;
+    bool early = true;                      // the attention's window from the heads' all-gather on
+    bool quit = false;                       // the collectives' windows end when the collective has arrived
+  };
+  void set_windows(const Windows& w);
   // Set the speed levers (Tune bits; each set's captured graphs are kept).
   void set_tune(uint32_t bits);
   // Replay steps as CUDA graphs or run them eager (Options::graphs; the same bits: run.sh check, refhash).

@@ -6,6 +6,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -193,6 +194,7 @@ std::vector<BatchEnd> spec_loop(model::Model& m, const std::vector<BatchEntry>& 
   std::vector<int> pos(n), fed(n, 0);
   std::vector<int32_t> x(n);
   std::vector<std::vector<int32_t>> D(n);
+  std::vector<std::array<float, model::kMaxDrafts>> L(n);  // their leads
   std::vector<char> live(n, 1);
   std::vector<int> feed, fpos(n, 0);  // entries whose last token a final step feeds, at fpos
   std::vector<int32_t> last(n, 0);
@@ -200,6 +202,7 @@ std::vector<BatchEnd> spec_loop(model::Model& m, const std::vector<BatchEntry>& 
   for (int k = 0; k < n; ++k) {
     pos[k] = e[k].pos0, x[k] = e[k].token;
     D[k].assign(e[k].draft, e[k].draft + std::clamp(e[k].n_draft, 0, model::kMaxDrafts));
+    std::copy(e[k].lead, e[k].lead + model::kMaxDrafts, L[k].begin());
     end[k].gate = e[k].gate;
     end[k].gate.kmax = kmax;
     if (texts && sc.lookup && sc.force <= 0 && e[k].n_oracle == 0) text[k] = &texts->at(e[k].look_id);
@@ -225,7 +228,8 @@ std::vector<BatchEnd> spec_loop(model::Model& m, const std::vector<BatchEntry>& 
           D[k].push_back(t);
         }
       }
-      int kj = sc.force > 0 ? std::min(sc.force, (int)D[k].size()) : end[k].gate.choose(cost, (int)D[k].size());
+      int kj = sc.force > 0 ? std::min(sc.force, (int)D[k].size()) : end[k].gate.choose(cost, (int)D[k].size(), L[k].data());
+      if (sc.force <= 0) end[k].gate.chose((int)D[k].size(), kj);
       // up to max_new - sampled: the last row then feeds the request's last token when the drafts before it hold
       // looked-up drafts instead, when they begin as the MTP's and promise more tokens a ms
       bool lk = false;
@@ -235,9 +239,9 @@ std::vector<BatchEnd> spec_loop(model::Model& m, const std::vector<BatchEntry>& 
         const int nc = text[k]->find(c, model::kMaxDrafts, &len);
         if (nc >= 2 && (D[k].empty() || D[k][0] == c[0])) {
           const model::SpecGate& g = end[k].gate;
-          const float p1 = D[k].empty() ? g.look : 0.95f, p = len >= 16 ? std::max(g.look, 0.9f) : g.look;
+          const float p1 = D[k].empty() ? g.look : std::max(0.95f, g.q[0][model::lead_bin(L[k][0])]), p = len >= 16 ? std::max(g.look, 0.9f) : g.look;
           float cum = 1.f, mv = 1.f, v = 1.f, best = 0.f;
-          for (int r = 0; r < kj; ++r) cum *= g.p[r], mv += cum;
+          for (int r = 0; r < kj; ++r) cum *= g.q[r > 0][model::lead_bin(L[k][r])], mv += cum;
           mv /= cost.c1 + (float)kj * cost.drow, cum = 1.f;
           int kl = 0;
           for (int r = 1; r <= nc; ++r) {
@@ -262,7 +266,7 @@ std::vector<BatchEnd> spec_loop(model::Model& m, const std::vector<BatchEntry>& 
     b.nsess = ns;
     // the next step's drafts: as many as any gate may want, within every entry's pages
     int passes = 1;
-    for (int s = 0; s < ns; ++s) passes = std::max(passes, sc.force > 0 ? sc.force : end[ent[s]].gate.choose(cost, kmax));
+    for (int s = 0; s < ns; ++s) passes = std::max(passes, sc.force > 0 ? sc.force : end[ent[s]].gate.passes());
     for (int s = 0; s < ns; ++s) passes = std::min(passes, e[ent[s]].limit - pos[ent[s]] - kk[s]);
     b.passes = std::max(passes, 1);
     wd.started = now_s();
@@ -276,7 +280,7 @@ std::vector<BatchEnd> spec_loop(model::Model& m, const std::vector<BatchEntry>& 
       if (looked[s] && kk[s] > 0) {
         z.looked += kk[s], z.look_ok += a;
         for (int j = 1; j < kk[s] && j <= a; ++j) z.gate.look += ((j < a ? 1.f : 0.f) - z.gate.look) / 8;  // the first is the MTP's too
-      } else z.gate.update(kk[s], a, kk[s] == 0 && !D[k].empty() ? (int)(D[k][0] == o.row[c0].token) : -1);
+      } else z.gate.update(kk[s], a, kk[s] == 0 && !D[k].empty() ? (int)(D[k][0] == o.row[c0].token) : -1, L[k].data());
       ++z.steps, z.verified += kk[s], z.accepted += a;
       const int p0 = pos[k];  // row 0's position; fed == sampled here
       fed[k] += a + 1, pos[k] += a + 1;
@@ -296,6 +300,7 @@ std::vector<BatchEnd> spec_loop(model::Model& m, const std::vector<BatchEntry>& 
       } else {
         x[k] = o.row[c0 + a].token;
         D[k].assign(o.draft[s], o.draft[s] + o.drafts);
+        std::copy(o.lead[s], o.lead[s] + model::kMaxDrafts, L[k].begin());
         if (k < 31 && (o.ctl & (1u << k))) {
           z.why = kEndCancel, ended = true;
           if (pos[k] < e[k].limit) feed.push_back(k), last[k] = x[k], fpos[k] = pos[k];
@@ -305,6 +310,7 @@ std::vector<BatchEnd> spec_loop(model::Model& m, const std::vector<BatchEntry>& 
         if (ended) {
           z.n_draft = (int)D[k].size();
           std::copy(D[k].begin(), D[k].end(), z.draft);
+          std::copy(L[k].begin(), L[k].end(), z.lead);
         }
       }
       if (ended) live[k] = 0, z.fed = std::min(fed[k], z.sampled + 1);

@@ -20,7 +20,7 @@ base's own notes are in `docs/upstream/`; where they differ from this page, this
    cycle's chosen keys plus its own last 128 positions.
 7. **Drafts** (`engine/model/mtp.cu`): the model's extra layer proposes two tokens a step, and the main model checks them. The text is the
    same as without drafts. When the last tokens stood earlier in the conversation, the tokens after them are used as drafts instead
-   (`engine/server/lookup.h`): copying code runs at about 40 tok/s.
+   (`engine/server/lookup.h`): copying code runs at about 48 tok/s.
 8. **Prompt processing** (`engine/model/prefill.cu`), 4,096 tokens at a time. For a large chunk the Sparks gather one pass's whole cache for the
    moment they need it; for a small chunk deep into a conversation they exchange the queries instead.
 9. **Server** (`engine/server`, `frontend/`): several conversations share the decode steps, and a follow-up reuses its
@@ -89,4 +89,26 @@ Through the API: 49 of the first 50 GSM8K problems right (low reasoning effort),
 
 ## Where the time goes
 Reading 8,192 tokens, by kernel: experts 26 %, attention 24 %, exchanges between the Sparks after each half-layer 27 %.
-A token without drafts takes 48 ms. Reading the weights alone would take about 35 ms at the Spark's memory speed.
+A token without drafts takes 46 ms. Reading the weights alone would take about 35 ms at the Spark's memory speed.
+
+## Where a step's time goes, and what hides it
+
+One pass through an ordinary layer takes about 404 us with one row. About 190 us is reading the picked experts, at the memory's full speed.
+About 110 us is the five exchanges on the ring. The rest is the other weights, the attention and the hand-over from kernel to kernel.
+
+- **Weights are loaded while the network is busy.** During an exchange the GPU has nothing to compute, so a small kernel on a second stream
+  brings the next weights into the L2 cache (`engine/model/l2pf.cu`, budgets in `Model::Windows`). The longest window runs from the attention
+  heads' all-gather to the end of the all-to-all and fetches `W_UV` and most of `o_proj`, which then takes 25 us instead of 45.
+- **Both PCIe paths of the network chip carry the same load.** What a neighbour has to pass on leaves on a different path for each neighbour, and so
+  do the relays (`Options::cross` in `engine/comm/ring.h`). An all-reduce of 24 KB takes 16.5 instead of 17.2 us, one of 1 MB 165 instead of 202 us.
+- **Drafts are cheap, checking them is not.** A draft pass takes about 1.3 ms: it reads a 4-bit copy of the output head, made at start (134 MB a
+  Spark). Checking a draft takes about 15 ms, since every row brings experts of its own to read. So the engine drafts up to six tokens and checks
+  only those that are likely to hold, judged by how far a draft's score leads the runner-up's (`engine/model/spec.h`). The full output head
+  still decides every token, so the text is the same as without drafts.
+
+Drafts that hold, by that lead (373 steps of prose and code, greedy):
+
+| Lead | below 0.5 | 1 to 1.5 | 2 to 3 | 4 to 6 | above 6 |
+|---|---|---|---|---|---|
+| First draft | 27 % | 61 % | 78 % | 93 % | 99 % |
+| Later drafts | 22 % | 29 % | 57 % | 85 % | 96 % |

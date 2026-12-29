@@ -82,6 +82,11 @@ struct Options {
   // Contributions of at least this many bytes send their two halves on the two PCI domains at once
   // (each NIC function DMA-reads its half in parallel); smaller ones use domain 0 only.
   uint32_t split_domains_from = 4096;
+  // All-exchanges: the two neighbours' parts A (the ones relayed on) leave on different PCI domains, before the parts
+  // B, and so do the two relays: every domain then carries half of a post's bytes (0: both parts A on domain 0 and both
+  // relays on relay_domain, which carries twice the other's). 1: a relay leaves on the domain of its side's part B, 2:
+  // on its part A's.
+  int cross = 2;
   int relay_domain = 1;  // the PCI domain all-exchange relays travel on (reduce-scatter: the other)
   // Reduce-scatter: percent of the opposite rank's quarter that takes the path across the slow link
   // (kSlowLink); the rest goes the other way round. 50 splits it evenly. 25 would load L0 with 1.5

@@ -110,10 +110,11 @@ Model::Impl::Impl(int r, const Options& opts) : rank(r), opt(opts) {
   m_tok = dalloc<int32_t>(R);
   m_pos = dalloc<int32_t>(R);
   m_topk = dalloc<int>((size_t)R * ::glm::kTopK);
-  m_cand = dalloc<comm::glm::Cand>(R);
-  m_best = dalloc<comm::glm::Cand>(R);
+  m_cand = dalloc<comm::glm::Cand>(2 * R);
+  m_best = dalloc<comm::glm::Cand>(2 * R);
   m_draft = dalloc<int32_t>((size_t)kMaxDrafts * kMaxSess);
-  m_all = dalloc<comm::glm::Cand>(R);
+  m_lead = dalloc<float>((size_t)kMaxDrafts * kMaxSess);
+  m_all = dalloc<comm::glm::Cand>(2 * R);
   m_sel = dalloc<int32_t>(kMaxSess);
   m_acc = dalloc<int32_t>(kMaxSess);
   c_h = dalloc<uint16_t>((size_t)kMaxSess * kDim);
@@ -182,6 +183,7 @@ void Model::Impl::bind_common(comm::Ring& ring) {
   if (!embed || !ok(head, false) || !norm_w || !rope) die("model: the global weights are missing");
   if (opt.drafts && (!ok(mtp.eh, false) || !mtp.enorm || !mtp.hnorm || !mtp.head_norm)) die("model: the MTP weights are missing");
   ring.barrier();
+  make_draft_head();
   bound = true;
 }
 
@@ -224,13 +226,15 @@ void Model::Impl::l2pf(int w, int i_pass, int R) {
     proj(kPfFfn1, 0, L.sh_gate_up), proj(kPfFfn1, 1, L.sh_down);
   }
   const int r = std::min(R, 8);
-  const float us = w == 1   ? (dense_layer(l) || l == 0 ? 18.f : 24.f) + 5.f * (r - 1)  // the FFN all-reduce before layer l
-                   : w == 2 ? 9.f                                                     // the x-projection all-gather
-                   : w == 3 ? (full ? 30.f : 14.f)                                    // the attention
-                            : 18.f + 5.f * (r - 1);                                   // the o_proj all-reduce
+  float us = win.us[w - 1];
+  if (us <= 0) return;
+  us += w == 1   ? win.row * (r - 1)                             // the FFN all-reduce before layer l
+        : w == 2 ? 0.f                                           // the x-projection all-gather
+        : w == 3 ? (full ? win.full : 0.f) + win.row3 * (r - 1)  // the attention
+                 : win.row * (r - 1);                            // the o_proj all-reduce
   fork(sc);
-  const bool coll = w != 3;
-  l2pf_window(t, i_pass, w, us, coll ? ch.ready : nullptr, coll ? ch.seq : nullptr, pfs, sc);
+  const bool coll = w != 3 && win.quit;
+  l2pf_window(t, i_pass, w, us, win.gbps, coll ? ch.ready : nullptr, coll ? ch.seq : nullptr, pfs, sc);
 }
 
 // ---- one layer ------------------------------------------------------------------------------------------------
@@ -305,6 +309,7 @@ void Model::Impl::layer(int i, int R, const int32_t* pos, const int32_t* rr, con
     ops::take_qrope(q, aqr, rank, R, st, P);
   }
   mark(kKUk, l);
+  if (win.early) l2pf(3, i, R);
   {  // all heads' queries on every rank
     const size_t lb = (size_t)kHeads * kKvLora * 2, rb = (size_t)kHeads * kRope * 2;
     const comm::glm::RowSeg g[2] = {{qlat + (size_t)rank * kHeads * kKvLora, lb * kRanks, qlat, lb * kRanks, lb},
@@ -312,7 +317,7 @@ void Model::Impl::layer(int i, int R, const int32_t* pos, const int32_t* rr, con
     comm::glm::allgather_rows(ch, g, 2, R, st, 0, 0, P);
   }
   mark(kKAgHeads, l);
-  l2pf(3, i, R);
+  if (!win.early) l2pf(3, i, R);
   shard_attn(qlat, aqr, pos, slot, rope, true, shard_of(again ? i - kLoop : i), again ? shard_of(i) : ShardCache{}, kk, nn, R,
              ShardScratch{att_o, att_ml, opt.attn_splits}, av, aml, st, P, rr);
   mark(kKAttn, l);
@@ -424,7 +429,7 @@ void Model::Impl::gather_logits(Sink* sink, const float* lg, const int32_t* pos_
 
 // ---- the step -------------------------------------------------------------------------------------------------
 
-void Model::Impl::forward(int R, uint32_t flags, Sink* sink) {
+void Model::Impl::forward(int R, uint32_t flags, Sink* sink, bool chained) {
   const bool P = pdl();
   const int32_t* tok = in_d->tokens;
   const int32_t* pos = in_d->pos;
@@ -459,21 +464,28 @@ void Model::Impl::forward(int R, uint32_t flags, Sink* sink) {
   if (flags & kFlagLogits) gather_logits(sink, logits, pos, R, false);
   ops::sample(ch, logits, rank * kVocabRank, in_d, out_h, fb, samp_ctr, st, step_passes == 0, R, ctl_h);
   mark(kKSample, -1);
-  if (step_passes) drafts(R, step_nsess, step_passes, flags, sink, true);
+  if (step_passes) drafts(R, step_nsess, chained ? step_passes : 1, flags, sink, chained);
 }
 
-cudaGraphExec_t Model::Impl::graph(int R) {
-  const auto it = graphs.find(gkey(R));
-  if (it != graphs.end()) return it->second;
-  cudaGraph_t g;
-  CUDA_CHECK(cudaStreamBeginCapture(st, cudaStreamCaptureModeThreadLocal));
-  forward(R, 0, nullptr);
-  CUDA_CHECK(cudaStreamEndCapture(st, &g));
-  cudaGraphExec_t e;
-  CUDA_CHECK(cudaGraphInstantiate(&e, g, 0));
-  CUDA_CHECK(cudaGraphDestroy(g));
-  graphs.emplace(gkey(R), e);
-  return e;
+template <class F>
+void Model::Impl::run(uint64_t key, bool replay, F&& work) {
+  if (!replay || !warm[key]) {
+    work();
+    warm[key] = true;  // the kernels' one-time setup has run outside a capture
+    return;
+  }
+  auto it = graphs.find(key);
+  if (it == graphs.end()) {
+    cudaGraph_t g;
+    CUDA_CHECK(cudaStreamBeginCapture(st, cudaStreamCaptureModeThreadLocal));
+    work();
+    CUDA_CHECK(cudaStreamEndCapture(st, &g));
+    cudaGraphExec_t e;
+    CUDA_CHECK(cudaGraphInstantiate(&e, g, 0));
+    CUDA_CHECK(cudaGraphDestroy(g));
+    it = graphs.emplace(key, e).first;
+  }
+  CUDA_CHECK(cudaGraphLaunch(it->second, st));
 }
 
 uint64_t Model::Impl::launch(const Batch& b, Sink* sink) {
@@ -518,11 +530,12 @@ uint64_t Model::Impl::launch(const Batch& b, Sink* sink) {
   for (int r = 0; r < R; ++r) pend_pos[b.slot[r]] = -1;  // a step's draft pass completes the MTP row before it
   const int slot_ev = (int)(n % ops::kOutSlots);
   CUDA_CHECK(cudaEventRecord(ev_beg[slot_ev], st));
-  if (opt.graphs && !b.flags && !prof && warm[gkey(R)]) {
-    CUDA_CHECK(cudaGraphLaunch(graph(R), st));
+  if (opt.graphs && !b.flags && !prof) {
+    // two graphs: the step with its first draft pass, by its rows; and the later passes, the same after every step
+    run(gkey(R, std::min(passes, 1)), true, [&] { forward(R, 0, nullptr, false); });
+    if (passes) run(gkey(0, passes), true, [&] { chain(step_nsess, 1, step_passes, true); in_mtp = false; });
   } else {
-    forward(R, b.flags, sink);
-    warm[gkey(R)] = true;  // the kernels' one-time setup has run outside a capture
+    forward(R, b.flags, sink, true);
   }
   CUDA_CHECK(cudaEventRecord(ev_end[slot_ev], st));
   host_us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - h0).count();
@@ -746,6 +759,10 @@ void Model::set_l2pf(bool on) {
   drain();
   for (auto& g : d_->graphs) CUDA_CHECK(cudaGraphExecDestroy(g.second));
   d_->graphs.clear();
+}
+void Model::set_windows(const Windows& w) {
+  d_->win = w;
+  set_l2pf(d_->l2pf_on);
 }
 void Model::set_tune(uint32_t bits) {
   drain();

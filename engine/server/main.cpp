@@ -27,8 +27,8 @@
 // Kept sessions: --keep-gib N (0): a planned stop (SIGTERM) keeps up to N GiB of sessions for the next start, none
 //   unused for --keep-days (7).
 // Drafts (speculative decoding with the MTP layer, docs/serving.md "Drafts"): on by default, up to --spec-drafts K
-//   (2, at most 5) a session a step, as many as its gate's acceptance pays for under --spec-cost C1,DROW (ms: a
-//   step's first row with draft pass 1, each row more with its pass; default 48.4,18: measured, docs/PLAN.md); --no-spec: plain decoding (the
+//   (6, at most 12) a session a step, as many as its gate's acceptance pays for under --spec-cost C1,DROW (ms: a
+//   step's first row with draft pass 1, each row more with its pass; default 48,13: measured 2026-12-28); --no-spec: plain decoding (the
 //   same tokens). The model's Options::drafts is K (0 with --no-spec: no MTP work at all). --spec-force N (tests):
 //   N drafts every step whatever the gate says; --spec-oracle (tests): a request identical to an earlier one (prompt,
 //   sampling, max_new) takes that one's tokens as its drafts, about one in four changed.
@@ -118,9 +118,9 @@ struct Args {
   double device_margin_gib = 1;  // what the pool leaves for CUDA's own allocations after it (device and MemAvailable)
   bool reclaim = true;  // --no-reclaim: no anonymous memory touched to reclaim the page cache before the pool
   bool spec = true;
-  int spec_drafts = 2, spec_force = 0;
+  int spec_drafts = 6, spec_force = 0;
   bool spec_oracle = false;
-  float spec_c1 = 50.f, spec_drow = 16.f;
+  float spec_c1 = 48.f, spec_drow = 13.f;
 };
 
 // What a kept session's caches depend on: this binary's bytes, the weights (path, size, time), the synthetic

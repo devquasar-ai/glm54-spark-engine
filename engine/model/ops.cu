@@ -149,14 +149,14 @@ __global__ void k_mtp_select(const StepIn* in, const int32_t* sel, const int32_t
   pdl_go();
 }
 
-__global__ void k_mtp_next(const comm::glm::Cand* best, int R, int32_t* tok, int32_t* pos, int32_t* rr, int32_t* draft_k) {
+__global__ void k_mtp_next(const comm::glm::Cand* best, int R, int32_t* tok, int32_t* pos, int32_t* rr, int32_t* draft_k, float* lead_k) {
   pdl_wait();
   const int r = threadIdx.x;
   if (r < R) {
-    tok[r] = best[r].i;
+    tok[r] = best[2 * r].i;
     pos[r] = pos[r] + 1;
     rr[r] = rr[r] + 1;
-    if (draft_k) draft_k[r] = best[r].i;
+    draft_k[r] = best[2 * r].i, lead_k[r] = best[2 * r].v - best[2 * r + 1].v;
   }
   pdl_go();
 }
@@ -165,39 +165,44 @@ __device__ __forceinline__ bool better(float a, int ia, float b, int ib) { retur
 
 __global__ void __launch_bounds__(1024) k_local_top1(const float* logits, int vocab0, comm::glm::Cand* out) {
   pdl_wait();
-  __shared__ float sv[32];
-  __shared__ int si[32];
+  __shared__ float sv[32], sw[32];
+  __shared__ int si[32], sj[32];
   const int r = blockIdx.x;
   const float* l = logits + (size_t)r * kVocabRank;
-  float m = -INFINITY;
-  int mi = INT_MAX;
+  float m = -INFINITY, w = -INFINITY;  // the best and the second
+  int mi = INT_MAX, wi = INT_MAX;
+  auto take = [&](float v, int id) {
+    if (better(v, id, m, mi)) w = m, wi = mi, m = v, mi = id;
+    else if (id != mi && better(v, id, w, wi)) w = v, wi = id;
+  };
   for (int i = threadIdx.x; i < kVocabRank; i += blockDim.x) {
     const int id = vocab0 + i;
     const float v = id < kVocabUsed ? l[i] : -INFINITY;
-    if (better(v, id, m, mi)) m = v, mi = id;
+    take(v, id);
   }
   for (int o = 16; o; o >>= 1) {
-    const float ov = __shfl_xor_sync(~0u, m, o);
-    const int oi = __shfl_xor_sync(~0u, mi, o);
-    if (better(ov, oi, m, mi)) m = ov, mi = oi;
+    const float ov = __shfl_xor_sync(~0u, m, o), ow = __shfl_xor_sync(~0u, w, o);
+    const int oi = __shfl_xor_sync(~0u, mi, o), oj = __shfl_xor_sync(~0u, wi, o);
+    take(ov, oi), take(ow, oj);
   }
-  if ((threadIdx.x & 31) == 0) sv[threadIdx.x >> 5] = m, si[threadIdx.x >> 5] = mi;
+  if ((threadIdx.x & 31) == 0) sv[threadIdx.x >> 5] = m, si[threadIdx.x >> 5] = mi, sw[threadIdx.x >> 5] = w, sj[threadIdx.x >> 5] = wi;
   __syncthreads();
   if (threadIdx.x == 0) {
     for (int k = 1; k < (int)(blockDim.x >> 5); ++k)
-      if (better(sv[k], si[k], m, mi)) m = sv[k], mi = si[k];
-    out[r] = comm::glm::Cand{m, mi};
+      take(sv[k], si[k]), take(sw[k], sj[k]);
+    out[2 * r] = comm::glm::Cand{m, mi}, out[2 * r + 1] = comm::glm::Cand{w, wi};
   }
   pdl_go();
 }
 
-__global__ void k_publish(SampleOut* outs, const StepIn* in, const int32_t* draft, const int32_t* acc, int ndraft,
+__global__ void k_publish(SampleOut* outs, const StepIn* in, const int32_t* draft, const float* lead, const int32_t* acc, int ndraft,
                           int nsess) {
   pdl_wait();
   SampleOut& o = outs[in->step % kOutSlots];
   for (int i = threadIdx.x; i < kMaxSess * kMaxDrafts; i += blockDim.x) {
     const int s = i / kMaxDrafts, k = i % kMaxDrafts;
     o.draft[s][k] = s < nsess && k < ndraft ? draft[k * kMaxSess + s] : -1;
+    o.lead[s][k] = s < nsess && k < ndraft ? lead[k * kMaxSess + s] : 0.f;
   }
   for (int s = threadIdx.x; s < kMaxSess; s += blockDim.x) o.accepted[s] = s < nsess ? acc[s] : -1;
   __threadfence_system();
@@ -263,15 +268,15 @@ void mtp_select(const StepIn* in, const int32_t* sel, int nsess, const int32_t* 
                 bool pdl) {
   ::glm::launch(k_mtp_select, dim3(nsess), dim3(256), 0, s, pdl, in, sel, pos, h, xn, topk, ch, cxn, ctopk, cpos, cslot, crr);
 }
-void mtp_next(const comm::glm::Cand* best, int R, int32_t* tok, int32_t* pos, int32_t* rr, int32_t* draft_k, cudaStream_t s, bool pdl) {
-  ::glm::launch(k_mtp_next, dim3(1), dim3(32), 0, s, pdl, best, R, tok, pos, rr, draft_k);
+void mtp_next(const comm::glm::Cand* best, int R, int32_t* tok, int32_t* pos, int32_t* rr, int32_t* draft_k, float* lead_k, cudaStream_t s, bool pdl) {
+  ::glm::launch(k_mtp_next, dim3(1), dim3(32), 0, s, pdl, best, R, tok, pos, rr, draft_k, lead_k);
 }
 void local_top1(const float* logits, int R, int vocab0, comm::glm::Cand* out, cudaStream_t s, bool pdl) {
   ::glm::launch(k_local_top1, dim3(R), dim3(1024), 0, s, pdl, logits, vocab0, out);
 }
-void publish(SampleOut* outs, const StepIn* in, const int32_t* draft, const int32_t* acc, int ndraft, int nsess,
+void publish(SampleOut* outs, const StepIn* in, const int32_t* draft, const float* lead, const int32_t* acc, int ndraft, int nsess,
              cudaStream_t s, bool pdl) {
-  ::glm::launch(k_publish, dim3(1), dim3(128), 0, s, pdl, outs, in, draft, acc, ndraft, nsess);
+  ::glm::launch(k_publish, dim3(1), dim3(128), 0, s, pdl, outs, in, draft, lead, acc, ndraft, nsess);
 }
 void add_rows(const uint16_t* res, const float* a, const float* b, size_t n, uint16_t* h, cudaStream_t s, bool round2) {
   if (!n) return;
