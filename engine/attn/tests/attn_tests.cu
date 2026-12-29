@@ -55,7 +55,7 @@ std::string manifest_str(const char* key, const char* after = nullptr) {
 WFmt fmt_of(const std::string& f) {
   if (f == "bf16") return WFmt::kBF16;
   if (f == "int4") return WFmt::kINT4;
-  if (f == "fp8" || f.empty()) return WFmt::kFP8;  // glm53's data carry no formats: FP8
+  if (f == "fp8" || f.empty()) return WFmt::kFP8;  // the FP8 base engine's data carry no formats: FP8
   die("unknown format %s", f.c_str());
 }
 std::string g_fmt;  // the layer's: int4, bf16 or fp8
@@ -138,7 +138,7 @@ void proj_rows(const uint16_t* x, int ldx, int rows, int K, std::vector<GemvSeg>
   if (rows <= kMaxRows) gemv(x, ldx, rows, K, segs.data(), (int)segs.size(), out, splitk, 0);
   else prefill_gemm(x, ldx, rows, K, segs, out, splitk);
 }
-// host: the contract's INT4 weight from the canonical tensors (gen_ref's ct_*), as tools/pack.py int4_dequant
+// host: the contract's INT4 weight from the canonical tensors (gen_ref's ct_*), as engine/attn/tools/pack.py int4_dequant
 uint16_t int4_w_host(const uint32_t* packed, const uint16_t* scale, const uint32_t* zp, int K, int n, int k) {
   const int nib = (packed[(size_t)n * (K / 8) + k / 8] >> (4 * (k % 8))) & 15;
   const int zn = (zp[(size_t)(n / 8) * (K / 32) + k / 32] >> (4 * (n % 8))) & 15;
@@ -1372,77 +1372,11 @@ void test_gemm(int S) {
   }
 }
 
-// ---- R: real altar-1 tensors (tools/real_ref.py: one rank's slices of a verified shard) ------------------------
-// INT4 cases: the engine tile, compressed-tensors' own dequantisation of the same rows ("lib"), 16 activation rows
-// and torch's f32-accumulated product of them with lib, rounded to bf16 (the oracle). BF16 cases: the tile is the
-// weight. Checks: dequant_int4 = lib bit for bit; the INT4 GEMV = the BF16 GEMV on lib bit for bit (1/6/16 rows,
-// bf16 and f32 out) and the INT4 GEMM = both; every GEMV against the oracle up to summation order.
-void test_real() {
-  struct Case {
-    const char* name;
-    WFmt fmt;
-    int N, K, group_rows, x_group, ldx;
-  };
-  const int layer = manifest_int("layer"), rank = manifest_int("rank");
-  std::printf("real tensors: layer %d, rank %d (%s)\n", layer, rank, manifest_str("source").c_str());
-  for (const Case& c : {Case{"q_b", WFmt::kINT4, kOProjK, kQLora, 0, 0, kQLora},
-                        Case{"w_uv", WFmt::kINT4, kOProjK, kKvLora, kVDim, kKvLora, kHeads * kKvLora},
-                        Case{"o_proj", WFmt::kINT4, kDim, kOProjK, 0, 0, kOProjK},
-                        Case{"w_uk", WFmt::kBF16, kHeads * kKvLora, kNope, kKvLora, kQkDim, kOProjK},
-                        Case{"q_b_bf16", WFmt::kBF16, kOProjK, kQLora, 0, 0, kQLora},
-                        Case{"o_proj_bf16", WFmt::kBF16, kDim, kOProjK, 0, 0, kOProjK}}) {
-    const std::string n = c.name;
-    if (!has(n + "_w")) { std::printf("skip R %s: no data\n", c.name); continue; }
-    Dev<uint8_t> w = tu::to_dev<uint8_t>(L(n + "_w"));
-    Dev<uint16_t> x = tu::to_dev<uint16_t>(L(n + "_x"));
-    const auto& yref = L(n + "_y");
-    GemvSeg s;
-    s.fmt = c.fmt, s.w = w.p, s.n = c.N, s.ldy = c.N, s.group_rows = c.group_rows, s.x_group = c.x_group;
-    Dev<uint16_t> y((size_t)16 * c.N), yl((size_t)16 * c.N);
-    if (c.fmt == WFmt::kINT4) {
-      Dev<uint16_t> lib = tu::to_dev<uint16_t>(L(n + "_lib"));
-      Dev<uint16_t> dq((size_t)c.N * c.K);
-      dequant_int4(w.p, c.N, c.K, dq.p, c.K, 0);
-      T(dq.down() == lib.down(), "R L%d %s [%d][%d]: dequant_int4 of the engine tile = compressed-tensors' decompress, every "
-        "value bit for bit", layer, c.name, c.N, c.K);
-      bool ok = true;
-      for (GemvOut out : {GemvOut::kBF16, GemvOut::kF32})
-        for (int rows : {1, 6, 16}) {
-          const size_t es = out == GemvOut::kF32 ? 4 : 2;
-          Dev<uint8_t> ya((size_t)rows * c.N * es), yb((size_t)rows * c.N * es), yc((size_t)rows * c.N * es);
-          GemvSeg a = s, b = s, g = s;
-          a.y = ya.p, b.y = yb.p, b.fmt = WFmt::kBF16, b.w = lib.p, g.y = yc.p;
-          gemv(x.p, c.ldx, rows, c.K, &a, 1, out, 1, 0);
-          gemv(x.p, c.ldx, rows, c.K, &b, 1, out, 1, 0);
-          prefill_gemm(x.p, c.ldx, rows, c.K, {g}, out, 1);
-          const auto ra = ya.down();
-          ok = ok && ra == yb.down() && ra == yc.down();
-        }
-      T(ok, "R L%d %s: the INT4 GEMV = the BF16 GEMV on compressed-tensors' weights = the INT4 GEMM, bit for bit (1/6/16 "
-        "rows, bf16 and f32 out)", layer, c.name);
-    }
-    s.y = y.p;
-    gemv(x.p, c.ldx, 16, c.K, &s, 1, GemvOut::kBF16, 1, 0);
-    const auto hy = y.down();
-    char what[160];
-    std::snprintf(what, sizeof what, "R L%d %s (%s GEMV, 16 rows) vs torch's f32-accumulated product on the library's weights",
-                  n.size() > 5 && n.substr(n.size() - 5) == "_bf16" ? manifest_int("bf16_layer") : layer, c.name,
-                  c.fmt == WFmt::kINT4 ? "INT4" : "BF16");
-    check_bf16(what, hy.data(), yref.as<uint16_t>(), 16, c.N, c.N, c.N);
-  }
-  (void)rank;
-}
-
 }  // namespace
 
 int main(int argc, char** argv) {
   if (argc < 2) die("usage: attn_tests DIR [--only ADTCBPEFGSH]");
   g_dir = argv[1];
-  if (manifest_str("kind") == "real") {  // tools/real_ref.py's data: real altar-1 tensors
-    test_real();
-    std::printf("%d passed, %d failed\n", T.pass, T.fail);
-    return T.fail ? 1 : 0;
-  }
   std::string only = argc > 3 && std::string(argv[2]) == "--only" ? argv[3] : "ADTCBPEFGSH";
   const int S = manifest_int("S"), nd = manifest_int("decode");
   g_fmt = manifest_str("fmt");

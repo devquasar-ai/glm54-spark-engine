@@ -1,4 +1,4 @@
-// Rank 0 as a server (serve.h, docs/serving.md, docs/protocol.md).
+// Rank 0 as a server (serve.h, docs/upstream/serving.md, docs/upstream/protocol.md).
 //
 // Threads: the reader takes the front-end's frames (a new connection replaces the old one, whose requests then
 // count as cancelled); the writer sends HELLO / TOKENS / DONE, so the engine never blocks on the socket; the engine
@@ -19,7 +19,7 @@
 // compacting the pool if the free pages are scattered, after evicting the least recently used idle sessions (to
 // the disk tier when there is one: kCmdSpill, else dropped). A session in flight is never evicted.
 //
-// Scheduling (the DeepSeek engine's B1 and B2): a request's prompt is prefilled at once, pausing the requests that
+// Scheduling: a request's prompt is prefilled at once, pausing the requests that
 // decode (rank 0's control word, SampleOut::ctl, stops every rank after the same step), and its first token sent;
 // then it decodes with the others, up to `slots` of them a row each per step; while more decode, they take turns of
 // `slice` tokens. A request whose session is in flight waits for it; one that cannot get pages while others are in
@@ -55,6 +55,7 @@
 #include <vector>
 
 #include "common/check.h"
+#include "server/evict.h"
 #include "server/image.h"
 #include "server/keepfile.h"
 #include "server/lookup.h"
@@ -144,7 +145,8 @@ struct Frame {
   }
 };
 
-// The socket's two threads (the DeepSeek engine's, unchanged but for the version).
+// The front end's socket: a thread that reads its frames and one that writes ours, so that the engine's own thread never
+// waits for the front end.
 class Io {
  public:
   Io(const std::string& path, std::vector<char> hello) : path_(path), hello_(std::move(hello)) {
@@ -498,7 +500,8 @@ class Server {
     for (int p = page; p < page + n; ++p) own_[p] = id;
   }
 
-  // Every rank: c's operations, then c (rank 0's part of c.op is the caller's).
+  // Sends c to the other ranks and applies its cache operations here. The caller then does c's own work, exactly as follow()
+  // (cmd.cpp) does it on ranks 1-3. Every rank: c's operations, then c (rank 0's part of c.op is the caller's).
   void issue(Cmd& c) {
     bcast(ring_, c);
     apply_ops(m_, c);
@@ -542,17 +545,15 @@ class Server {
   }
 
   // Session `id` out of the pool: to the disk tier (making room there by dropping its least recently used
-  // sessions), or dropped.
-  void evict(uint64_t id) {
+  // sessions, never one in `keep`), or dropped.
+  void evict(uint64_t id, const std::set<uint64_t>& keep) {
     Session& s = sess_.at(id);
     const int need = pages_for((int)s.hist.size());
     const double t0 = now_s();
     if (disk_ && need > 0 && need <= (int)down_.size()) {
       auto dfree = [&] { return (int)std::count(down_.begin(), down_.end(), 0ull); };
       while (dfree() < need) {  // the disk's least recently used sessions go
-        auto victim = sess_.end();
-        for (auto it = sess_.begin(); it != sess_.end(); ++it)
-          if (!it->second.disk.empty() && (victim == sess_.end() || it->second.used < victim->second.used)) victim = it;
+        const auto victim = oldest_on_disk(sess_, keep);
         if (victim == sess_.end()) break;
         std::printf("serve: session %016llx dropped from the disk tier to make room\n", (unsigned long long)victim->first);
         drop(victim->first);
@@ -565,7 +566,11 @@ class Server {
         c.op = kCmdSpill, c.slot = s.page, c.rows = (int)s.hist.size(), c.n = need;
         issue(c);
         bcast_payload(ring_, pages.data(), pages.size() * 4, 0);
-        spill(m_, *disk_, c.slot, c.rows, pages);
+        if (!spill(m_, ring_, *disk_, c.slot, c.rows, pages)) {
+          std::printf("serve: session %016llx could not be written to the SSD and is dropped\n", (unsigned long long)id);
+          s.disk = pages;  // drop() frees both its pool pages and these
+          return drop(id);
+        }
         mark(0, s.page, s.npages);
         s.page = -1, s.npages = 0, s.disk = pages;
         std::printf("serve: session %016llx spilled: %zu positions, %.1f MiB, in %.1f ms\n", (unsigned long long)id,
@@ -587,6 +592,7 @@ class Server {
 
   // Session `id` given a run of the pool for `positions` positions (+ grow), its caches where they were (a spilled
   // session's read back): false if the pool cannot hold it without evicting a session in flight or in `pinned`.
+  // True with an empty history: it has its pages, but the SSD did not give its caches back.
   bool place(uint64_t id, int positions, const std::set<uint64_t>& pinned) {
     Session& s = sess_.at(id);
     const int need = std::max(1, pages_for(std::min(positions, cap_)));
@@ -624,8 +630,13 @@ class Server {
           c.ops[c.n_ops++] = {kOpReset, at, 0, 0};
           issue(c);
           bcast_payload(ring_, s.disk.data(), s.disk.size() * 4, 0);
-          unspill(m_, *disk_, at, c.rows, s.disk);
+          const bool ok = unspill(m_, ring_, *disk_, at, c.rows, s.disk);
           for (const int32_t p : s.disk) down_[p] = 0;
+          if (!ok) {  // the session keeps its pages in the pool but holds nothing: its prompt is read from the start
+            std::printf("serve: session %016llx could not be read back from the SSD\n", (unsigned long long)id);
+            s.disk.clear(), s.hist.clear();
+            return true;
+          }
           std::printf("serve: session %016llx back from disk: %zu positions, %.1f MiB, in %.1f ms\n",
                       (unsigned long long)id, s.hist.size(), s.disk.size() * page_bytes_ / 1048576.0,
                       1e3 * (now_s() - t0));
@@ -641,7 +652,9 @@ class Server {
       for (auto& [x, t] : sess_)
         if (t.page >= 0 && x != id && !flying_.count(x) && !pinned.count(x) && t.used < used) victim = x, used = t.used;
       if (!victim) return false;
-      evict(victim);
+      std::set<uint64_t> keep = pinned;
+      keep.insert(id);  // it may itself be waiting on the SSD
+      evict(victim, keep);
     }
   }
 
@@ -762,6 +775,10 @@ class Server {
         src_id = 0;
       }
     }
+    if (src_id && src_id != id && sess_.at(src_id).hist.empty()) {  // a base that the SSD did not give back
+      drop(src_id);
+      src_id = 0;
+    }
     const int p = src_id ? std::min(lcp(sess_.at(src_id).hist, prompt), n - 1) : 0;
     if (!existed || !sess_.count(id)) sess_.emplace(id, Session{});
     Session& S = sess_.at(id);
@@ -853,6 +870,7 @@ class Server {
 
   static constexpr uint32_t kPaused = ~0u, kTurn = ~0u - 1, kGrow = ~0u - 2;  // a run's ends that are not the request's
 
+  // One pass of the scheduler, in four parts: choose the requests, tell the other ranks, decode, book the results.
   // A run: the requests at the front of the turns, up to o_.slots of them, decode together, a row of each per step
   // (batch_loop). Each runs to its end, or until a new request pauses them all (prefill first), or, while more
   // requests decode than slots, for a turn of o_.slice tokens, or until its session's pages are full (it is given
@@ -1073,7 +1091,7 @@ class Server {
       if (!sess_.count(id)) continue;  // dropped from the disk to make room
       const size_t b = pages_for((int)sess_.at(id).hist.size()) * page_bytes_;
       if (bytes + b <= o_.keep_bytes && b > 0) {
-        evict(id);
+        evict(id, {});
         if (sess_.count(id) && !sess_.at(id).disk.empty()) bytes += b, ++spilled;
       } else {
         drop(id), ++freed;

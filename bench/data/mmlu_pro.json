@@ -1,0 +1,3660 @@
+[
+{
+"id": 2946,
+"field": "biology",
+"q": "In peas, tall (D) is dominant to dwarf (d) and yellow cotyledons (G) is dominant to green (g). If a tall, homozygous, yellow pea plant is crossed with a dwarf, green pea plant, what will be the phenotypic results in the F_1 and F_2?",
+"choices": [
+"F1 generation are all tall and green. The F2 generation will have 1/2 tall and green, 1/4 tall and yellow, 1/4 dwarf and green.",
+"F1 generation are all tall and green. The F2 generation will have 9/16 tall and green, 3/16 tall and yellow, 3/16 dwarf and green, 1/16 dwarf and yellow.",
+"F1 generation are all dwarf and green. The F2 generation will have 3/4 dwarf and green, 1/4 tall and yellow.",
+"F1 generation are all tall and green. The F2 generation will have 9/16 dwarf and green, 3/16 dwarf and yellow, 3/16 tall and green, 1/16 tall and yellow.",
+"F1 generation are all tall and yellow. The F2 generation will have 3/4 tall and yellow, 1/4 dwarf and green.",
+"F1 generation are all dwarf and yellow. The F2 generation will have 9/16 dwarf and yellow, 3/16 dwarf and green, 3/16 tall and yellow, 1/16 tall and green.",
+"F1 generation are all tall and yellow. The F2 generation will have 1/2 tall and yellow, 1/4 tall and green, 1/4 dwarf and yellow.",
+"F1 generation are all dwarf and yellow. The F2 generation will have 9/16 tall and yellow, 3/16 dwarf and yellow, 3/16 tall and green, 1/16 dwarf and green.",
+"F1 generation are all tall and yellow. The F2 generation will have 9/16 tall and yellow, 3/16 tall and green, 3/16 dwarf and yellow, 1/16 dwarf and green.",
+"F1 generation are all dwarf and green. The F2 generation will have 9/16 dwarf and green, 3/16 dwarf and yellow, 3/16 tall and green, 1/16 tall and yellow."
+],
+"a": "I"
+},
+{
+"id": 582,
+"field": "business",
+"q": "As a result of a blow-out, Frank Lincoln's car swerved and hit John Martin's car.Leon Taylor, a passenger in Mr. Martin's car, had medical expenses of $6,251. Mr. Martin's medical billscame to $75. If Lincoln had 5/10 bodily injury insurance, howmuch will his insurance company pay?",
+"choices": [
+"$5,251",
+"$11,000",
+"$6,251",
+"$10,326",
+"$10,000",
+"$6,326",
+"$5,075",
+"$7,500",
+"$6,000",
+"$5,000"
+],
+"a": "G"
+},
+{
+"id": 4064,
+"field": "chemistry",
+"q": "It has been suggested that a 10° rise in temperature results in a twofold response in the rate of a chemical reaction. What is the implied activation energy at 27°C? ; at 1000°C?",
+"choices": [
+"16.4 k cal / mole and 240 k cal/mole",
+"14.9 k cal / mole and 230 k cal/mole",
+"17.0 k cal / mole and 245 k cal/mole",
+"12.8 k cal / mole and 226 k cal/mole",
+"11.3 k cal / mole and 190 k cal/mole",
+"13.5 k cal / mole and 220 k cal/mole",
+"9.8 k cal / mole and 210 k cal/mole",
+"15.2 k cal / mole and 250 k cal/mole",
+"10.5 k cal / mole and 200 k cal/mole",
+"14.1 k cal / mole and 235 k cal/mole"
+],
+"a": "D"
+},
+{
+"id": 10369,
+"field": "computer science",
+"q": "Encryption and decryption provide secrecy, or condentiality, but not",
+"choices": [
+"Privacy",
+"Integrity",
+"Security",
+"Reliability",
+"Confidentiality",
+"All of the above",
+"Authentication",
+"Anonymity"
+],
+"a": "B"
+},
+{
+"id": 7410,
+"field": "economics",
+"q": "State the law of supply.",
+"choices": [
+"A direct relationship between the number of suppliers and quantity supplied",
+"An inverse relationship between price and the speed of supply to the market",
+"An inverse relationship between price and quantity supplied",
+"A direct relationship between price and quantity supplied",
+"A direct relationship between price and demand",
+"A direct relationship between quantity supplied and production costs",
+"An inverse relationship between quantity supplied and the number of suppliers",
+"An inverse relationship between quantity supplied and technological advancements",
+"A direct relationship between quantity supplied and demand",
+"A direct relationship between consumer preferences and quantity supplied"
+],
+"a": "D"
+},
+{
+"id": 11650,
+"field": "engineering",
+"q": "Find the Laplace transform of f(t) =t^n, where n is a positive integer,",
+"choices": [
+"L{t^n} = [n^2 / (s^(n+2))], for s > 0",
+"L{t^n} = [n! / (s^(n-1))], for s > n",
+"L{t^n} = [n! / (s^(n+1)+1)], for s > 0",
+"L{t^n} = [(n-1)! / s^(n-1)], for s > 0",
+"L{t^n} = [(n+1)! / s^n], for s > 0",
+"L{t^n} = [(n+1)! / (s^(n+1))], for s > 0",
+"L{t^n} = [(n-1)! / (s^n+1)], for s > 0",
+"L{t^n} = [n! / (s^n-1)], for s > 0",
+"L{t^n} = [n! / (s^n+1)], for s > 0",
+"L{t^n} = [n! / s^n], for s > 0"
+],
+"a": "I"
+},
+{
+"id": 6804,
+"field": "health",
+"q": "A 42-year-old man comes to the physician because of malaise, muscle and joint pain, and temperatures to 38.4°C (101.1°F) for 3 days. Three months ago, he underwent cadaveric renal transplantation resulting in immediate kidney function. At the time of discharge, his serum creatinine concentration was 0.8 mg/dL. He is receiving cyclosporine and corticosteroids. Examination shows no abnormalities. His leukocyte count is 2700/mm3 , and serum creatinine concentration is 1.6 mg/dL; serum cyclosporine concentration is in the therapeutic range. A biopsy of the transplanted kidney shows intracellular inclusion bodies. Which of the following is the most appropriate next step in management? ",
+"choices": [
+"Increase the dosage of corticosteroids",
+"Begin ganciclovir therapy",
+"Decrease the dosage of cyclosporine",
+"Increase the dosage of cyclosporine",
+"Begin acyclovir therapy",
+"Begin amphotericin therapy",
+"Discontinue all medications and monitor the patient's condition",
+"Perform a second kidney transplant",
+"Decrease the dosage of corticosteroids",
+"Begin interferon therapy"
+],
+"a": "B"
+},
+{
+"id": 4839,
+"field": "history",
+"q": "At its peak, the population of the city of Teotihuacán may have reached:",
+"choices": [
+"50,000 people.",
+"200,000 people.",
+"500,000 people.",
+"1,000,000 people."
+],
+"a": "B"
+},
+{
+"id": 1575,
+"field": "law",
+"q": "Which one of the following statements is false?",
+"choices": [
+"Protocol 14 changed the committee that hears admissibility cases from a three judge to a one judge formation",
+"Protocol 14 added a new criterion for admissibility",
+"Protocol 14 abolished the Commission of Human Rights",
+"Protocol 14 extended the judicial term of office for the European Court of Human Rights"
+],
+"a": "C"
+},
+{
+"id": 8905,
+"field": "math",
+"q": "Use compatible numbers to estimate the quotient 117.83 ÷ 5.67.",
+"choices": [
+"about 20",
+"about 80",
+"about 60",
+"about 40",
+"about 10",
+"about 30",
+"about 100",
+"about 70",
+"about 90",
+"about 50"
+],
+"a": "A"
+},
+{
+"id": 5242,
+"field": "other",
+"q": "Reindeer herding as an economic activity of the Sami in Norway is an example of which of the following types of diffusion?",
+"choices": [
+"Contagious",
+"Convergent",
+"Sequential",
+"Hierarchical",
+"Stimulus",
+"Reverse hierarchical",
+"Expansion",
+"Peripheral"
+],
+"a": "E"
+},
+{
+"id": 10930,
+"field": "philosophy",
+"q": "Appeal to beliefs is another name for which of the following fallacies?",
+"choices": [
+"ad nauseam",
+"appeal to tradition",
+"solid slope",
+"self evident truths"
+],
+"a": "D"
+},
+{
+"id": 10061,
+"field": "physics",
+"q": "A satellite in Earth orbit is above Earth’s",
+"choices": [
+"atmosphere",
+"Neither",
+"Magnetosphere",
+"Exosphere",
+"Both",
+"gravitational field",
+"Troposphere",
+"Stratosphere",
+"Mesosphere",
+"Ionosphere"
+],
+"a": "A"
+},
+{
+"id": 2660,
+"field": "psychology",
+"q": "A listener-sponsored radio station wants to estimate the amount of money the typical supporter contributes during a fund-drive. In a sample of 30 supporters, it was discovered that 22 of them gave $60, six of them gave $1,000, and two of them gave $10,000. Based on this sample, which of the following measures of central tendency would provide the most useful information to the radio station?",
+"choices": [
+"Range",
+"Variance",
+"Standard Deviation",
+"Median",
+"Frequency Distribution",
+"Histogram",
+"Quartiles",
+"Mode",
+"ANOVA",
+"Mean"
+],
+"a": "H"
+},
+{
+"id": 3258,
+"field": "biology",
+"q": "Define the termsAnthropoidea,Hominidaeand Hominoidea?",
+"choices": [
+"Anthropoidea are the primitive primates, Hominidae are the great apes, and Hominoidea are fossil men and modern man",
+"Anthropoidea are the cats, Hominidae are the dogs, and Hominoidea are the birds",
+"Anthropoidea are the Old World monkeys, Hominidae are the New World monkeys, and Hominoidea are the great apes",
+"Anthropoidea are the insectivores, Hominidae are the carnivores, and Hominoidea are the cetaceans",
+"Anthropoidea are the higher primates, Hominidae are fossil men and modern man, and Hominoidea are great apes and man",
+"Anthropoidea are the reptiles, Hominidae are the amphibians, and Hominoidea are the mammals excluding primates",
+"Anthropoidea are the New World monkeys, Hominidae are the Old World monkeys, and Hominoidea include all catarrhine species",
+"Anthropoidea are the great apes, Hominidae are the lesser apes, and Hominoidea are the primates excluding humans",
+"Anthropoidea include all primates, Hominidae are a subgroup of rodents, and Hominoidea are the amphibians",
+"Anthropoidea are the prosimians, Hominidae are the marsupials, and Hominoidea are the rodents"
+],
+"a": "E"
+},
+{
+"id": 638,
+"field": "business",
+"q": "Mr. Jackson bought his house in 1995, and financed the loan for 30 years at an interest rate of 7.8%. His monthly payment was $1260. In 2015, Mr. Jackson decides to pay off the loan. Find the balance of the loan he still owes.",
+"choices": [
+"90000.00",
+"98000.00",
+"125678.90",
+"110000.00",
+"120000.00",
+"115245.67",
+"104761.48",
+"135000.00",
+"140000.00",
+"150000.00"
+],
+"a": "G"
+},
+{
+"id": 4100,
+"field": "chemistry",
+"q": "Assume all gases are perfect unless stated otherwise. Unless otherwise stated, thermodynamic data are for 298.15 K. For a van der Waals gas, $\\pi_T=a / V_{\\mathrm{m}}^2$. Calculate $\\Delta U_{\\mathrm{m}}$ for the isothermal expansion of nitrogen gas from an initial volume of $1.00 \\mathrm{dm}^3$ to $24.8 \\mathrm{dm}^3$ at $298 \\mathrm{~K}$.",
+"choices": [
+"150$\\mathrm{J} \\mathrm{mol}^{-1}$",
+"90$\\mathrm{J} \\mathrm{mol}^{-1}$",
+"170$\\mathrm{J} \\mathrm{mol}^{-1}$",
+"100$\\mathrm{J} \\mathrm{mol}^{-1}$",
+"160$\\mathrm{J} \\mathrm{mol}^{-1}$",
+"140$\\mathrm{J} \\mathrm{mol}^{-1}$",
+"110$\\mathrm{J} \\mathrm{mol}^{-1}$",
+"120$\\mathrm{J} \\mathrm{mol}^{-1}$",
+"131$\\mathrm{J} \\mathrm{mol}^{-1}$",
+"125$\\mathrm{J} \\mathrm{mol}^{-1}$"
+],
+"a": "I"
+},
+{
+"id": 10722,
+"field": "computer science",
+"q": "What is the output of 4*1**4 in python?",
+"choices": [
+"14",
+"0",
+"64",
+"8",
+"1",
+"44",
+"24",
+"4",
+"16",
+"256"
+],
+"a": "H"
+},
+{
+"id": 7070,
+"field": "economics",
+"q": "What is meant by the marginal product of aproductive factor?",
+"choices": [
+"The total output produced by a single unit of a factor",
+"The increase in total cost when one more unit of a factor is employed, holding all other factors constant",
+"The cost of producing an additional unit of output",
+"The amount by which total output increases due to the addition of one unit of a given factor while the amount used of other factors of production remains unchanged",
+"The revenue generated from selling the output produced by an additional unit of a factor",
+"The ratio of total output to the number of units of a factor used",
+"The added value of a unit of output",
+"The average output produced by all units of a factor",
+"The decrease in total output when one unit of a factor is removed",
+"The profit earned from the production of one more unit of output using an additional unit of a factor"
+],
+"a": "D"
+},
+{
+"id": 11782,
+"field": "engineering",
+"q": "A particle moves according to the equations x= sin 2t y=cos2t(1) z= e^-t wheret is the time. 1) Determine the velocity of the particle. 2) Determine the acceleration of the particle. 3) Find the magnitudes of the velocity and acceleration att = 0.",
+"choices": [
+"Velocity is (0, 2, -1), acceleration is (-4, -4, 0), velocity magnitude is √5, acceleration magnitude is √32",
+"Velocity is (2, 0, -1), acceleration is (0, -4, 1), velocity magnitude is √5, acceleration magnitude is √17",
+"Velocity is (1, 1, -1), acceleration is (0, -2, 1), velocity magnitude is √3, acceleration magnitude is √6",
+"Velocity is (2, 2, -2), acceleration is (0, -4, 2), velocity magnitude is √12, acceleration magnitude is √20",
+"Velocity is (2, 0, -1), acceleration is (0, -4, 1), velocity magnitude is √4, acceleration magnitude is √16",
+"Velocity is (1, 0, -2), acceleration is (0, -3, 1), velocity magnitude is √5, acceleration magnitude is √17",
+"Velocity is (2, -2, -1), acceleration is (4, 0, 1), velocity magnitude is √9, acceleration magnitude is √18",
+"Velocity is (1, 2, -1), acceleration is (0, -3, 2), velocity magnitude is √4, acceleration magnitude is √16",
+"Velocity is (2, -1, -2), acceleration is (4, 4, 1), velocity magnitude is √9, acceleration magnitude is √33",
+"Velocity is (1, -2, 0), acceleration is (2, 3, -1), velocity magnitude is √6, acceleration magnitude is √14"
+],
+"a": "B"
+},
+{
+"id": 6514,
+"field": "health",
+"q": "The stomach lining contains several types of cells. Which statement about them is correct?\n",
+"choices": [
+"Parietal cells secrete pepsinogen, the inactive precursor of pepsin",
+"G cells secrete the enzyme amylase",
+"Chief cells the hormone gastrin (which stimulates acid secretion).",
+"Mucous cells secrete the hormone secretin",
+"Enterochromaffin-like cells secrete the enzyme lipase",
+"Parietal cells secrete the hormone ghrelin",
+"Mucous cells secrete the glycoprotein mucin",
+"Chief cells secrete bile acid",
+"D cells secrete the hormone cholecystokinin"
+],
+"a": "G"
+},
+{
+"id": 4872,
+"field": "history",
+"q": "The undersea chasm between New Guinea/Australia and Java/Borneo is called the __________.",
+"choices": [
+"Java Trench",
+"Sunda Passage",
+"Australia Trench",
+"Wallace Trench",
+"New Guinea Strait",
+"Beringia Abyss",
+"Mariana Trench",
+"Sahul Passage",
+"Borneo Abyss",
+"Bering Strait"
+],
+"a": "D"
+},
+{
+"id": 1829,
+"field": "law",
+"q": "A farmer has a large field where he grows corn. He hires a crop-duster to spray the field, but the crop- duster mistakenly sprays a strong herbicide, rather than a pesticide, and kills all the corn plants in the field. Several days later, a construction company building a house near the farmer's field negligently hits a gas line and starts a fire that burns everything in the area, including the farmer's field. If the farmer brings negligence claims against the crop-duster and the construction company in order to recover damages for the destruction of his corn crop, the most likely result is",
+"choices": [
+"neither the crop-duster nor the construction company is liable, because neither is a \"but for\" cause of the harm.",
+"both the crop-duster and the construction company are liable, because each engaged in a negligent action that was sufficient to destroy the farmer's corn crop.",
+"only the crop-duster is liable, because its negligence occurred before the construction company's negligence.",
+"both the crop-duster and the construction company are liable, because they both contributed to the loss of the farmer's corn crop.",
+"neither the crop-duster nor the construction company is liable, because the farmer did not have insurance for his corn crop.",
+"neither the crop-duster nor the construction company is liable, because the farmer failed to protect his field.",
+"only the construction company is liable, because the fire caused more damage than the herbicide.",
+"only the crop-duster is liable, because the construction company's fire was an unforeseeable event.",
+"only the construction company is liable, because its negligence would have destroyed the farmer's corn crop no matter what the crop- duster did.",
+"the crop-duster is liable for the value of the corn crop and the construction company is liable for the damage to the field."
+],
+"a": "C"
+},
+{
+"id": 7938,
+"field": "math",
+"q": "Statement 1 |  Suppose ∑|a_i| diverges and ∑ a_i = 2. There is a rearrangement a_i_k of the terms such that ∑ a_i_k = 4. Statement 2 | There exists metric spaces X and Y with X closed and bounded and a continuous mapping f : X → Y such that f(X) is NOT “closed and bounded”.",
+"choices": [
+"False, Not Sure",
+"False, False",
+"Not Sure, True",
+"True, Not Sure",
+"Not Sure, Not Sure",
+"True, False",
+"False, True",
+"True, Cannot be determined",
+"Not Sure, False",
+"True, True"
+],
+"a": "J"
+},
+{
+"id": 5899,
+"field": "other",
+"q": "In ice hockey which of the following is not a penalty?",
+"choices": [
+"cross-passing",
+"charging",
+"carving",
+"butt-ending",
+"stick-checking",
+"goal-tending",
+"sliding",
+"hooking",
+"skating",
+"puck-handling"
+],
+"a": "C"
+},
+{
+"id": 11230,
+"field": "philosophy",
+"q": " Van den Haag is",
+"choices": [
+"a capitalist.",
+"a feminist.",
+"an anarchist.",
+"a socialist.",
+"a distributionist.",
+"a minimalist.",
+"an abolitionist.",
+"a retentionist.",
+"a pacifist.",
+"a humanitarian."
+],
+"a": "H"
+},
+{
+"id": 9368,
+"field": "physics",
+"q": "Assume that the solar flux at Earth’s surface is 1,000 W/m^2 and that the sunlight is normal to a completely reflecting surface with an area of 3 m^2. What is the total radiation force exerted on the surface?",
+"choices": [
+"2 x 10^-6 N",
+"4 N",
+"2 x 10^-5 N",
+"3 x 10^-5 N",
+"5 x 10^-5 N",
+"1 x 10^-6 N",
+"3 N",
+"1 x 10^-5 N",
+"0.5 x 10^-5 N",
+"4 x 10^-6 N"
+],
+"a": "C"
+},
+{
+"id": 2228,
+"field": "psychology",
+"q": "Which best represents the path of an impulse over a reflex arc?",
+"choices": [
+"interneuron, afferent neuron, efferent neuron, receptor, effector",
+"effector, sensory neuron, afferent neuron, interneuron, receptor",
+"sensory neuron, interneuron, afferent neuron, efferent neuron, effector",
+"sensory neuron, afferent neuron, interneuron, efferent neuron, receptor",
+"receptor, efferent neuron, interneuron, afferent neuron, affector",
+"efferent neuron, interneuron, afferent neuron, receptor, effector",
+"receptor, afferent neuron, efferent neuron, interneuron, effector",
+"receptor, efferent neuron, afferent neuron, interneuron, effector",
+"afferent neuron, receptor, efferent neuron, interneuron, effector",
+"receptor, afferent neuron, interneuron, efferent neuron, effector"
+],
+"a": "J"
+},
+{
+"id": 3378,
+"field": "biology",
+"q": "In a hypothetical environment, fishes called pike-cichlids are visual predators of algae-eating fish (i.e., they locate their prey by sight). If a population of algae-eaters experiences predation pressure from pike-cichlids, which of the following should least likely be observed in the algae-eater population over the course of many generations?",
+"choices": [
+"Selection for larger female algae-eaters, bearing broods composed of more, and larger, young",
+"Selection for drab coloration of the algae-eaters",
+"Selection for algae-eaters that reproduce more frequently",
+"Selection for algae-eaters with smaller eyes",
+"Selection for algae-eaters that become sexually mature at smaller overall body sizes",
+"Selection for algae-eaters that can camouflage with algae",
+"Selection for algae-eaters that feed on a different type of algae",
+"Selection for nocturnal algae-eaters (active only at night)",
+"Selection for algae-eaters with faster swimming speeds",
+"Selection for algae-eaters that can burrow in the sand"
+],
+"a": "A"
+},
+{
+"id": 538,
+"field": "business",
+"q": "You are planning to carpet a room 14'6\" by 11'3\". The price is $11.95 per sq. yd. Assuming that available widths are 15' and 12'. which is more economical? What is the cost?",
+"choices": [
+"15' width is more economical, $199.99",
+"12' width is more economical, $275.95",
+"12' width is more economical, $250.00",
+"12' width is more economical, $199.99",
+"15' width is more economical, $300.00",
+"15' width is more economical, $250.00",
+"15' width is more economical, $275.95",
+"12' width is more economical, $224.06",
+"15' width is more economical, $224.06",
+"12' width is more economical, $300.00"
+],
+"a": "I"
+},
+{
+"id": 4431,
+"field": "chemistry",
+"q": "The first ionization energy for a neutral atom of chlorine is 1.25 MJ/mol and the first ionization energy for a neutral atom of argon is 1.52 MJ/mol. How would the first ionization energy value for a neutral atom of potassum compare to those values?",
+"choices": [
+"It would be greater than both because the size of a potassium atom is smaller than an atom of either chlorine or argon.",
+"It would be greater than both because the atomic radius of potassium is greater than that of either chlorine or argon.",
+"It would be less than both because there are more electrons in potassium, meaning they repel each other more effectively and less energy is needed to remove one.",
+"It would be less than chlorine but greater than argon because the atomic radius of potassium is smaller than that of argon but larger than that of chlorine.",
+"It would be greater than chlorine but less than argon because the atomic number of potassium falls between those of chlorine and argon.",
+"It would be greater than both because potassium carries a greater nuclear charge then either chlorine or argon.",
+"It would be equal to that of argon because they belong to the same period in the periodic table.",
+"It would be less than both because a valence electron of potassium is farther from the nucleus than one of either chlorine or argon.",
+"It would be equal to that of chlorine because both are in the same group in the periodic table.",
+"It would be less than both because potassium has fewer protons to attract electrons, making it easier to remove one."
+],
+"a": "H"
+},
+{
+"id": 10465,
+"field": "computer science",
+"q": "Let $X$ be uniformly distributed over $\\{1, 2, \\ldots, 256\\}$. We ask random questions: Is $X\\in S_1$? Is $X\\in S_2$? ... until only one integer remains. All $2^256$ subsets of $\\{1, 2, \\ldots, 256\\}$ are equally likely. How many deterministic questions are needed to determine $X$?",
+"choices": [
+"1024",
+"64",
+"1",
+"512",
+"8",
+"16",
+"4",
+"32",
+"256",
+"128"
+],
+"a": "E"
+},
+{
+"id": 7675,
+"field": "economics",
+"q": "Why, according to Marx, are capitalists forced to accumulate?",
+"choices": [
+"To maintain a minimum standard of living for workers",
+"desire for personal wealth",
+"To fund social welfare programs",
+"To prevent the depreciation of their capital",
+"government regulations",
+"Legal requirements for continuous growth",
+"Pressure from shareholders to maximize dividends",
+"fierce competition of the free market",
+"increased consumer demand",
+"Historical inevitability of class struggle"
+],
+"a": "H"
+},
+{
+"id": 12072,
+"field": "engineering",
+"q": "A 120 V dc shunt motor having an armature circuit resistance of 0.2 ohm and a field circuit resistance of 60 ohms, draws a line current of 40 A at full load. The brush volt drop is 3 V and rated, full load speed is 1800 rpm. Calculate: (a) The speed at half load. (b) The speed at an overload of 125 percent.",
+"choices": [
+"Half-load speed: 1870 rpm, 1(1/4) load speed: 1790 rpm",
+"Half-load speed: 1780 rpm, 1(1/4) load speed: 1850 rpm",
+"Half-load speed: 1900 rpm, 1(1/4) load speed: 1850 rpm",
+"Half-load speed: 1800 rpm, 1(1/4) load speed: 1780 rpm",
+"Half-load speed: 1750 rpm, 1(1/4) load speed: 1825 rpm",
+"Half-load speed: 1830 rpm, 1(1/4) load speed: 1775 rpm",
+"Half-load speed: 1860 rpm, 1(1/4) load speed: 1765 rpm",
+"Half-load speed: 1820 rpm, 1(1/4) load speed: 1740 rpm",
+"Half-load speed: 1800 rpm, 1(1/4) load speed: 1700 rpm",
+"Half-load speed: 1840 rpm, 1(1/4) load speed: 1800 rpm"
+],
+"a": "G"
+},
+{
+"id": 6612,
+"field": "health",
+"q": "A sexually active 23-year-old man with multiple sex partners has dysuria and a yellow urethral exudate. Gram stain of the exudate shows numerous neutrophils, many that contain intracellular gram-negative diplococci. He has had three similar episodes of urethritis over the past 2 years. Which of the following properties of the infecting organism best explains the reinfection?",
+"choices": [
+"Resistance to antibiotics",
+"Inhibition of T-lymphocyte function",
+"Catalase",
+"Inhibition of neutrophil function",
+"Suppression of host immune response",
+"Production of exotoxins",
+"High mutation rate",
+"Inhibition of B-lymphocyte function",
+"Ability to form biofilms",
+"Antigenic variation"
+],
+"a": "J"
+},
+{
+"id": 4881,
+"field": "history",
+"q": "This question refers to the following information.\n\"Permit us, then, earnestly to recommend these articles to the immediate and dispassionate attention of the legislatures of the respective states. Let them be candidly reviewed under a sense of the difficulty of combining in one system the various sentiments and interests of a continent divided into so many sovereign and independent communities, under a conviction of the absolute necessity of uniting all our councils and all our strength, to maintain and defend our common liberties….\"\nJournals of the Continental Congress, 1777\nThe most notable achievement of the United States under the Articles of Confederation was",
+"choices": [
+"the creation of a strong executive office to lead the national government",
+"the establishment of the First National Bank",
+"the empowerment of Congress to collect taxes",
+"the empowerment of Congress to regulate commerce",
+"the creation of a bicameral legislature",
+"the provision for land sales in the Northwest that would benefit the entire nation",
+"the abolition of slavery",
+"the creation of a national army",
+"the introduction of a national currency",
+"the establishment of a national judiciary system"
+],
+"a": "F"
+},
+{
+"id": 1390,
+"field": "law",
+"q": "The owner of a large unimproved tract of land leased it to a tenant for five years at a monthly rental of $1,500. The rental agreement provided that the land was to be used as farmland. Shortly after the tenant took possession of the tract of land, he built thereon, at his own expense, a barn made of lumber, which was 15 feet wide, 20 feet long, and set on loose bricks. The barn increased the appraised market value of the tract of land from $250,000 to $275,000. The tenant then began farming operations on the land. Toward the end of the lease period, the owner informed the tenant that he was going to put the tract of land up for sale. The next month, when the lease expired, the parties settled a dispute over the tenant's right, if any, to compensation for the improvements by the following written agreement:\"On the sale of the tract of land, the owner hereby agrees to pay the tenant two-thirds of any sale proceeds in excess of $250,000, provided that tenant may remain on the farm for the next year, rent-free, while the owner tries to sell it. After that time, the tenant may remain on the land until closing of the sale, at a monthly rental of $1,000. \"The owner initially set the asking price at $300,000. After receiving scant interest, the owner decided to reduce the price to $260,000. This price reduction so infuriated the tenant that he thereafter made negative comments about the farm to all of the prospective buyers. Finally, 14 months after the agreement between the owner and the tenant was executed, and after rejecting offers for $240,000 and $250,000, the owner sold the tract of land for $256,000 to a buyer who visited the land while the tenant was away on vacation. Thereupon, the tenant, who had failed to pay the last two months rent as per the agreement, moved out. After closing, the owner refused to pay the tenant any of the sale proceeds, and the tenant brought suit to recover damages for breach of contract. Which of the following is the owner's most persuasive argument in defense of the tenant's suit?",
+"choices": [
+"The tenant committed an uncured material breach of an implied promise to cooperate in the owner's efforts to sell the property, or at least not to hinder the proposed sale.",
+"The owner's decision to reduce the asking price without consulting the tenant was a breach of their agreement.",
+"The agreement between the owner and the tenant was voidable because it was a restraint on alienation, since it conditioned a promise to pay for a conveyance of land upon an otherwise invalid leasehold contract.",
+"The tenant failed to maintain the property in a presentable state for potential buyers, thereby breaching his responsibilities under the agreement.",
+"The tenant's failure to pay any rent for the last two months was a material breach of contract that discharged the owner's remaining duties of performance.",
+"The owner had no legal obligation to share the proceeds of the sale as the tenant had continued to live on the property rent-free for a year.",
+"The owner's agreement to pay the tenant was conditional upon the sale price exceeding $250,000, which it did not.",
+"The tenant's decision to farm the land was against the rental agreement and hence, a violation of the contract.",
+"The tenant's construction of the barn without the owner's explicit permission was a breach of the lease agreement."
+],
+"a": "A"
+},
+{
+"id": 7999,
+"field": "math",
+"q": "Let $A$ and $B$ be independent events with $P(A)=$ 0.7 and $P(B)=0.2$. Compute $P(A \\cap B)$.\n",
+"choices": [
+"0.28",
+"0.9",
+"0.7",
+"0.1",
+"0.56",
+"0.04",
+"0.14",
+"0.5",
+"0.2",
+"0.35"
+],
+"a": "G"
+},
+{
+"id": 5501,
+"field": "other",
+"q": "Divided government frequently results in",
+"choices": [
+"amendments to the Constitution",
+"dissolution of political parties",
+"immediate passage of major legislation",
+"delays in the confirmation of those nominated to be ambassadors",
+"a smooth legislative process",
+"increased foreign policy collaboration",
+"reapportionment of voting districts",
+"quick approval of Supreme Court nominees",
+"reduction in national debt"
+],
+"a": "D"
+},
+{
+"id": 11016,
+"field": "philosophy",
+"q": "Aristotle says  that what makes things be what they are--their essence--does not exist apart from individ-uals that exist in the world.  So if all the members of a species were destroyed, then their essence or form:",
+"choices": [
+"would remain preserved in the memories of the remaining species.",
+"would not be destroyed because there was no essence or form originally to be destroyed; there are only individuals, not universal essences or natures of things.",
+"would evolve into a different form or essence.",
+"would be destroyed only if the species was eliminated by unnatural causes.",
+"would be absorbed by another species.",
+"would transform into the essence of another existing species.",
+"would be destroyed only if there were no one around to remember the species.",
+"would exist as long as there are traces or remnants of the species left in the world.",
+"would continue existing (as with Plato's Forms) in some other realm of being.",
+"would likewise be destroyed."
+],
+"a": "J"
+},
+{
+"id": 9482,
+"field": "physics",
+"q": "A tube of water is traveling at 1/2 c relative to the lab frame when a beam of light traveling in the same direction as the tube enters it. What is the speed of light in the water relative to the lab frame? (The index of refraction of water is 4/3.)",
+"choices": [
+"9/10 c",
+"1 c",
+"1/2 c",
+"5/6 c",
+"3/4 c",
+"1/3 c",
+"4/5 c",
+"10/11 c",
+"2/3 c",
+"7/8 c"
+],
+"a": "H"
+},
+{
+"id": 2388,
+"field": "psychology",
+"q": "A research project compared the performance of learning disabled and of normal students on ten scales of the Wechsler Intelligence Scale for Children ~ Revised (WISC-R). Ten univariate analyses of variance (ANOVAs) were run to test for differences between the two groups, but use of a multivariate analysis of variance (MANOVA) would have been more desirable because MANOVA",
+"choices": [
+"can account for more variables simultaneously",
+"is a more recent development in statistical analysis",
+"reduces the need for subsequent regression analysis",
+"can handle larger datasets more effectively",
+"usually offers greater protection against Type Il error",
+"requires less computational power",
+"usually offers greater protection against a Type I error",
+"allows for more detailed individual participant analysis",
+"is conceptually and computationally a simpler and more efficient approach"
+],
+"a": "G"
+},
+{
+"id": 3113,
+"field": "biology",
+"q": "Nymphaea odorata, a water lily, is an aquatic plant whose leaves and flowers float on the surface of the water. Which of the following characteristics would be expected for leaves of this plant?",
+"choices": [
+"Stomata on the bottom surface with no water-conducting (xylem) cells",
+"stomata on the bottom surface and relatively few water-conducting (xylem) cells",
+"Stomata on the top surface with no water-conducting (xylem) cells",
+"Stomata evenly distributed on both surfaces and relatively many water-conducting (xylem) cells",
+"stomata on the top surface and relatively few water-conducting (xylem) cells",
+"No stomata and relatively many water-conducting (xylem) cells",
+"stomata on the top surface and relatively many water-conducting (xylem) cells",
+"No stomata and relatively few water-conducting (xylem) cells",
+"Stomata evenly distributed on both surfaces and relatively few water-conducting (xylem) cells",
+"stomata on the bottom surface and relatively many water-conducting (xylem) cells"
+],
+"a": "E"
+},
+{
+"id": 688,
+"field": "business",
+"q": " Individuals become completely immersed in their environment and actively participate so that they affect actual performances or occurrences in the environment. This is referred to as:",
+"choices": [
+"Entertainment realm.",
+"Simulation realm.",
+"Escapist realm.",
+"Immersive realm.",
+"Realistic realm.",
+"Participatory realm.",
+"Educational realm.",
+"Interactive realm.",
+"Aesthetic realm.",
+"Experiential realm."
+],
+"a": "C"
+},
+{
+"id": 3601,
+"field": "chemistry",
+"q": "Suppose the change HC_2 O_4 ̄ + Cl_2 CO_3 ^2 ̄ +Cl ̄ is to be carried out in basic solution. Starting with 0.10 mole of OH ̄, 0.10 mole of HC_2 O_4 ̄, and 0.05 mole of Cl_2, how many moles ofCl ̄ would be expected to be in the final solution?",
+"choices": [
+"0.10 moles of Cl ̄",
+"0.06 moles of Cl ̄",
+".02 moles of Cl ̄",
+".03 moles of Cl ̄",
+".01 moles of Cl ̄",
+"0.09 moles of Cl ̄",
+"0.05 moles of Cl ̄",
+".04 moles of Cl ̄",
+"0.08 moles of Cl ̄",
+"0.07 moles of Cl ̄"
+],
+"a": "H"
+},
+{
+"id": 10588,
+"field": "computer science",
+"q": "Consider the following code segment, which uses the variables r, s, and t.\n  r ← 1\n   s ← 2\n   t ← 3\n   r ← s\n   s ← t\n   DISPLAY (r)\n   DISPLAY (s)\n\n What is displayed as a result of running the code segment?",
+"choices": [
+"3 3",
+"3 2",
+"2 1",
+"2 3",
+"1 2",
+"1 1",
+"2 2",
+"1 3",
+"3 1"
+],
+"a": "D"
+},
+{
+"id": 7179,
+"field": "economics",
+"q": "Which of the following statements is INCORRECT concerning a comparison of the Box-Pierce Q and the Ljung-Box Q* statistics for linear dependence in time series?",
+"choices": [
+"Asymptotically, the values of the two test statistics will be equal",
+"The Q test has better small-sample properties than the Q*",
+"The Q test is sometimes over-sized for small samples",
+"As the sample size tends towards infinity, both tests will show a tendency to always reject the null hypothesis of zero autocorrelation coefficients."
+],
+"a": "B"
+},
+{
+"id": 11581,
+"field": "engineering",
+"q": "The magnetisation and applied field in ferromagnetic materials are related",
+"choices": [
+"linearly.",
+"cubically.",
+"parabolically.",
+"logarithmically.",
+"hyperbolically.",
+"inversely.",
+"sinusoidally.",
+"non linearly.",
+"exponentially.",
+"quadratically."
+],
+"a": "H"
+},
+{
+"id": 6359,
+"field": "health",
+"q": "A 75-year-old woman comes to the office because she has band-like, burning pain in her right upper abdomen extending from the epigastrium around to the midline of the back. Physical examination discloses no abdominal tenderness to palpation. Findings on ultrasonography of the gallbladder are normal. Serum amylase concentration is within the reference range. Which of the following is the most likely diagnosis?",
+"choices": [
+"Gallstones",
+"Gastric cancer",
+"Peptic Ulcer Disease",
+"Herpes zoster",
+"Irritable Bowel Syndrome",
+"Appendicitis",
+"Acalculous cholecystitis",
+"Diverticulitis of the cecum",
+"Hepatitis C"
+],
+"a": "D"
+},
+{
+"id": 4891,
+"field": "history",
+"q": "This question refers to the following information.\nI am of opinion that the principal and true profession of the Courtier ought to be that of arms; which I would have him follow actively above all else, and be known among others as bold and strong, and loyal to whomsoever he serves. . . .\nI would have him well built and shapely of limb, and would have him show strength and lightness and suppleness, and know all bodily exercises that befit a man of war; whereof I think the first should be to handle every sort of weapon well on foot and on horse, to understand the advantages of each, and especially to be familiar with those weapons that are ordinarily used among gentlemen. . . .\nOur Courtier then will be esteemed excellent and will attain grace in everything, particularly in speaking. . . .\nI would have him more than passably accomplished in letters, at least in those studies that are called the humanities, and conversant not only with the Latin language but with the Greek, for the sake of the many different things that have been admirably written therein. Let him be well versed in the poets, and not less in the orators and historians, and also proficient in writing verse and prose, especially in this vulgar [vernacular] tongue of ours. . . .\nYou must know that I am not content with the Courtier unless he be also a musician and unless, besides understanding and being able to read notes, he can play upon divers instruments. . . .\nI wish our Courtier to guard against getting the name of a liar or a boaster, which sometimes befalls even those who do not deserve it.\n—From Baldassare Castiglione's Book of the Courtier, 1528\nWhich of the following reforms would Castiglione most likely want to institute?",
+"choices": [
+"The establishment of a state-funded program for teaching etiquette and manners to young men",
+"The creation of coeducational public high schools paid for by the state",
+"The creation of public music schools where students can learn to play various instruments",
+"The creation of military training schools for young men",
+"The creation of private universities that focus on the humanities and the arts.",
+"The creation of private high schools for elite young men with many extracurricular activities",
+"The creation of public universities without tuition where all students of both genders could learn",
+"The creation of male-only public high schools paid for by the state",
+"The establishment of state-funded language schools teaching Latin and Greek",
+"The creation of public schools focused on physical education and sports training"
+],
+"a": "F"
+},
+{
+"id": 1140,
+"field": "law",
+"q": "A man and a woman were involved in a car accident that occurred when the man abruptly switched lanes in front of the woman without signaling. Unable to stop, the woman hit the man's car into a median. Immediately after the accident, as the two drivers emerged from their vehicles, a pedestrian, obviously emotional and upset from having just observed an accident, ran up to the man and shouted, \"You careless driver, you. Didn't you ever learn that you're supposed to use a turn signal when you switch lanes?\" The pedestrian is never identified and is not present at trial. The pedestrian's statement is",
+"choices": [
+"inadmissible, because the bystander was not involved in the accident.",
+"admissible under the excited utterance exception.",
+"admissible as non-hearsay.",
+"admissible, even though it is hearsay.",
+"admissible under the present sense impression exception.",
+"inadmissible, because it is an opinion, not a fact.",
+"inadmissible, because the bystander cannot be identified and is not present at trial.",
+"inadmissible, because it is prejudicial to the defendant.",
+"admissible under the spontaneous statement exception."
+],
+"a": "B"
+},
+{
+"id": 8052,
+"field": "math",
+"q": "Rewrite the expression $6j^2 - 4j + 12$ in the form $c(j + p)^2 + q$, where $c$, $p$, and $q$ are constants. What is $\\frac{q}{p}$?",
+"choices": [
+"-3",
+"38",
+"34",
+"-34",
+"11",
+"0",
+"3",
+"-38",
+"-1",
+"-11"
+],
+"a": "D"
+},
+{
+"id": 5326,
+"field": "other",
+"q": "Whose profile can you see on the front of dimes that are currently in circulation?",
+"choices": [
+"Ulysses S. Grant",
+"Benjamin Franklin",
+"Thomas Jefferson",
+"Franklin Roosevelt",
+"John F. Kennedy",
+"Andrew Jackson",
+"Dwight D. Eisenhower",
+"Theodore Roosevelt",
+"Abraham Lincoln",
+"George Washington"
+],
+"a": "D"
+},
+{
+"id": 11020,
+"field": "philosophy",
+"q": "According to Hobbes, in the condition of man in which there is a state of war of everyone against everyone, every man has a right to _____.",
+"choices": [
+"due process",
+"property",
+"self-defense",
+"freedom of speech",
+"lawful treatment",
+"good health",
+"privacy",
+"everything",
+"peace and harmony",
+"some things"
+],
+"a": "H"
+},
+{
+"id": 9279,
+"field": "physics",
+"q": "The motor driving a grindstone is switched off when the latter has a rotational speed of 240 rev\\bulletmin^-1 . After 10 s the speed is 180 rev\\bulletmin^-1. If the angular retardation remains constant, how many additional revolutions does it make before coming to rest?",
+"choices": [
+"30 rev",
+"20 rev",
+"100 rev",
+"180 rev",
+"45 rev",
+"150 rev",
+"120 rev",
+"75 rev",
+"90 rev",
+"60 rev"
+],
+"a": "E"
+},
+{
+"id": 2016,
+"field": "psychology",
+"q": "Mechanical energy is transduced to electrochemical energy by",
+"choices": [
+"thermoreceptors",
+"muscular effectors",
+"pressure receptors",
+"nociceptors",
+"rods and cones",
+"photoreceptors",
+"olfactory receptors",
+"auditory receptors",
+"glandular effectors",
+"taste receptors"
+],
+"a": "C"
+},
+{
+"id": 3303,
+"field": "biology",
+"q": "What is dormancy? What factors play a role in the termi-nation of dormancy and the germination of a seed?",
+"choices": [
+"Dormancy is a process that seeds undergo to enhance their flavor for consumption",
+"Germination occurs spontaneously, regardless of dormancy or environmental factors",
+"Dormancy is a state of active growth",
+"Dormancy can only be terminated by prolonged exposure to light; temperature and moisture have no effect",
+"Seeds remain dormant until they are submerged in water, which is the only requirement for terminating dormancy and initiating germination",
+"The termination of dormancy is solely dependent on the seed reaching a certain age, irrespective of environmental conditions",
+"Dormancy is terminated exclusively by mechanical scarification, without the influence of any environmental cues",
+"Dormancy is terminated by the onset of colder temperatures",
+"The germination of a seed is a simple process triggered by a single environmental cue",
+"Dormancy is a special condition of rest which enables an embryo to survive long periods of un-favorable environmental conditions. The termination of dormancy and the germination of a seed require very precise combinations of environmental cues."
+],
+"a": "J"
+},
+{
+"id": 164,
+"field": "business",
+"q": "The assessed valuation of the taxable property in the town of Smithville is $52,384,600. The taxes to be raised are $123,475 for a new local project, $931,442.75 for educational purposes, and $319,878 for health and welfare needs. Find the town's tax rate (a) to thousandths of a percent, (b) in mills per $1 of assessed value (c) in cents per $100 of assessed value, and (d) in mills per $1,000 of assessed value.",
+"choices": [
+"2.424%, 24.24 mills per $1, 242.4 cents per $100, 24,240 mills per $1000",
+"2.624%, 26.24 mills per $1, 262.4 cents per $100, 26,240 mills per $1000",
+"2.124%, 21.24 mills per $1, 212.4 cents per $100, 21,240 mills per $1000",
+"2.324%, 23.24 mills per $1, 232.4 cents per $100, 23,240 mills per $1000",
+"1.824%, 18.24 mills per $1, 182.4 cents per $100, 18,240 mills per $1000",
+"2.724%, 27.24 mills per $1, 272.4 cents per $100, 27,240 mills per $1000",
+"3.124%, 31.24 mills per $1, 312.4 cents per $100, 31,240 mills per $1000",
+"2.224%, 22.24 mills per $1, 222.4 cents per $100, 22,240 mills per $1000",
+"2.024%, 20.24 mills per $1, 202.4 cents per $100, 20,240 mills per $1000",
+"1.624%, 16.24 mills per $1, 162.4 cents per $100, 16,240 mills per $1000"
+],
+"a": "B"
+},
+{
+"id": 4302,
+"field": "chemistry",
+"q": "What are the wavelengths of (a) a photon, and (b) an, elec-tron, each having kinetic energy of 1eV?",
+"choices": [
+"Photon wavelength = 1300 nm, Electron wavelength = 1.300 nm",
+"Photon wavelength = 1200 nm, Electron wavelength = 1.200 nm",
+"Photon wavelength = 1000 nm, Electron wavelength = 0.010 nm",
+"Photon wavelength = 1400 nm, Electron wavelength = 1.400 nm",
+"Photon wavelength = 1239.8 nm, Electron wavelength = 0.01239 nm",
+"Photon wavelength = 1100 nm, Electron wavelength = 0.01100 nm",
+"Photon wavelength = 1100 nm, Electron wavelength = 1.100 nm",
+"Photon wavelength = 1239.8 nm, Electron wavelength = 1.226 nm",
+"Photon wavelength = 1240 nm, Electron wavelength = 0.012 nm",
+"Photon wavelength = 1300 nm, Electron wavelength = 0.01300 nm"
+],
+"a": "H"
+},
+{
+"id": 10554,
+"field": "computer science",
+"q": "Consider an object-oriented language in which all entities are objects. Two relationships arise: (1) the instance relationship, between an object and the class of which that object is a member, and (2) the subclass relationship, between a class and the superclass from which that class inherits properties. In such a language, when a message is sent to an object requesting execution of one of its methods (procedures), the method is located by following",
+"choices": [
+"one or more instance links and then one or more subclass links",
+"one or more subclass links",
+"one or more subclass links and then one or more instance links",
+"one instance link and then zero or more subclass links",
+"one or more instance links",
+"one subclass link only",
+"zero or more instance links",
+"zero or more instance links and then one or more subclass links",
+"one subclass link and then one or more instance links",
+"one instance link only"
+],
+"a": "D"
+},
+{
+"id": 7235,
+"field": "economics",
+"q": "Which of the following is NOT an argument for restricting trade?",
+"choices": [
+"To support local businesses",
+"To promote a diversity of industries",
+"To promote employment",
+"To promote international relations",
+"To control the market",
+"To increase domestic competition",
+"To protect infant industry",
+"To improve national security",
+"To fight inflation",
+"To protect the environment"
+],
+"a": "I"
+},
+{
+"id": 11368,
+"field": "engineering",
+"q": "Gas a, liters^2 -atm/mole b, liters/mole A 4.0 0.027 B 12.0 0.030 C 6.0 0.032 Which gas has (a) the highest critical temperature, (b) the largest molecular volume, and (c) most ideal general behavior around STP?",
+"choices": [
+"Gas B has the highest critical temperature, Gas A has the largest molecular volume, Gas C has the most ideal general behavior around STP",
+"Gas B has the highest critical temperature, Gas C has the largest molecular volume, Gas A has the most ideal general behavior around STP",
+"Gas A has the highest critical temperature, Gas B has the largest molecular volume, Gas C has the most ideal general behavior around STP",
+"Gas C has the highest critical temperature, Gas B has the largest molecular volume, Gas A has the most ideal general behavior around STP",
+"Gas A has the highest critical temperature, Gas C has the largest molecular volume, Gas B has the most ideal general behavior around STP",
+"Gas C has the highest critical temperature, Gas A has the largest molecular volume, Gas B has the most ideal general behavior around STP"
+],
+"a": "B"
+},
+{
+"id": 6520,
+"field": "health",
+"q": "The three countries with the most drug injectors are:",
+"choices": [
+"India, Brazil, and South Africa",
+"Canada, Mexico, and Japan",
+"Australia, New Zealand, and Indonesia",
+"China, the U.S. and Russia",
+"Afghanistan, Iraq and Myanmar",
+"Lithuania, Estonia and Latvia",
+"Brazil, Argentina, and Colombia",
+"Germany, France, and the UK",
+"Nigeria, Egypt, and South Africa",
+"Bolivia, Argentina, Thailand"
+],
+"a": "D"
+},
+{
+"id": 4880,
+"field": "history",
+"q": "This question refers to the following information.\n\"If any person or persons shall, from and after the passing of this act, by force and violence, take and carry away, or cause to be taken or carried away, and shall, by fraud or false pretense, seduce, or cause to be seduced, or shall attempt so to take, carry away or seduce, any negro or mulatto, from any part or parts of this commonwealth, to any other place or places whatsoever, out of this commonwealth, with a design and intention of selling and disposing of, or of causing to be sold, or of keeping and detaining, or of causing to be kept and detained, such negro or mulatto, as a slave or servant for life, or for any term whatsoever, every such person or persons, his or their aiders or abettors, shall on conviction thereof, in any court of this commonwealth having competent jurisdiction, be deemed guilty of a felony.\"\n—Excerpt from Pennsylvania law, 1826\nCritics challenged the constitutionality of this 1826 law in the Supreme Court on the grounds that it",
+"choices": [
+"infringed upon the Fourth Amendment's protection against unreasonable searches and seizures.",
+"undermined the Tenth Amendment's reservation of powers to the states.",
+"was contradictory to the \"full faith and credit\" clause of the Constitution.",
+"was inconsistent with the \"eminent domain\" clause of the Fifth Amendment of the Constitution.",
+"circumvented the three-fifths clause of the Constitution.",
+"violated the Constitutional injunction against bills of attainder.",
+"undermined the intent of the fugitive slave clause of the Constitution.",
+"violated the Eighth Amendment's prohibition of cruel and unusual punishment.",
+"was in conflict with the \"commerce clause\" of the Constitution.",
+"violated the right to a speedy and public trial as outlined in the Sixth Amendment of the Constitution."
+],
+"a": "G"
+},
+{
+"id": 1742,
+"field": "law",
+"q": "A man was arrested and convicted of publishing paid newspaper advertisements giving information on how to get an abortion in another state and how to find a referral service. A criminal statute made it a crime to disseminate such information. Will the courts uphold the conviction?",
+"choices": [
+"No, the statute violates the First Amendment right to publish protected commercial speech.",
+"Yes, the right to an abortion does not include the right to publicize where to get one.",
+"Yes, the statute properly restricts speech that promotes unlawful activity.",
+"No, the statute violates the Fourth Amendment protection against unreasonable searches and seizures.",
+"No, the statute violates the Fifth Amendment right to due process.",
+"No, the statute violates the sixth amendment right to privacy.",
+"No, the statute violates the Eighth Amendment prohibition of cruel and unusual punishment.",
+"Yes, the right to an abortion does not include the right to advertise one.",
+"Yes, the statute does not violate any constitutional rights.",
+"Yes, there is no right to publish or disseminate speech that is commercial in nature."
+],
+"a": "A"
+},
+{
+"id": 8191,
+"field": "math",
+"q": "Use the linear approximation to estimate (3.99)^3 (1.01)^4 (1.98)^{-1}.",
+"choices": [
+"33.36",
+"31.36",
+"28.36",
+"30.36",
+"34.36",
+"29.36",
+"32.36",
+"35.36",
+"36.36",
+"27.36"
+],
+"a": "A"
+},
+{
+"id": 5667,
+"field": "other",
+"q": "Which of the following statements does not describe 'nations'?",
+"choices": [
+"Nations may be difficult to distinguish from societies.",
+"Nations are defined by the boundaries and borders of the state.",
+"Nations may be made up of different ethnic-identity groups.",
+"Nations may contain multiple religious identity groups."
+],
+"a": "B"
+},
+{
+"id": 11240,
+"field": "philosophy",
+"q": " Where did people believe in the goddess known as Holy Mother of Mount Fairy Peach?",
+"choices": [
+"China",
+"Silla",
+"Goguryeo",
+"Joseon"
+],
+"a": "B"
+},
+{
+"id": 9885,
+"field": "physics",
+"q": "The earth acts onany bodywith a gravitational force inversely proportional to the square of the distance of the body from the center of the earth. Calculate the escape velocity from the earth, i.e., the speed with which a vertically moving body must leave the earth's surface in order to coast along without being pulled back to the earth. Also find the time it takes for a rocket projected upward with this escape velocity to attain a height above the earth's surface equal to its radius. In both cases ignore the effect of any other heavenly bodies and take the earth's radius as 6.38 × 10^6 m.",
+"choices": [
+"11.2 × 10^3 m/s, 15 minutes",
+"11.0 × 10^3 m/s, 11.0 minutes",
+"11.2 × 10^3 m/s^2, 11.61 minutes",
+"11.2 x 10^3 m/s^2, 10.61 minutes",
+"12.2 x 10^3 m/s^2, 12.61 minutes",
+"12.2 × 10^3 m/s, 8.2 minutes",
+"10 x 10^3 m/s^2, 10 minutes",
+"8.9 × 10^3 m/s, 9.42 minutes",
+"9.2 × 10^3 m/s, 8.5 minutes",
+"10.5 × 10^3 m/s, 12.34 minutes"
+],
+"a": "C"
+},
+{
+"id": 2408,
+"field": "psychology",
+"q": "A participant in a single-trial free-recall task is presented with a list of words, one at a time, in the following order: house, flower, dog, table, license, water, computer, salad. In accord with the serial position curve, which of the following words is the participant most likely to forget?",
+"choices": [
+"Salad",
+"Computer",
+"The last word presented",
+"Dog",
+"The word presented in the middle of the list",
+"House",
+"Water",
+"Flower",
+"License",
+"Table"
+],
+"a": "I"
+},
+{
+"id": 3308,
+"field": "biology",
+"q": "A deficiency in which endocrine gland would result in tetany?",
+"choices": [
+"Pancreas",
+"Thymus",
+"pituitary gland",
+"adrenal gland",
+"thyroid gland",
+"parathyroid gland",
+"Pineal gland",
+"Hypothalamus",
+"Testis",
+"Ovary"
+],
+"a": "F"
+},
+{
+"id": 630,
+"field": "business",
+"q": "What is the term for a sub-optimal but acceptable outcome of negotiations between parties?",
+"choices": [
+"Accepting",
+"Settling",
+"Negotiating",
+"Mediating",
+"Bargaining",
+"Satisficing",
+"Conceding",
+"Collaborating",
+"Arbitrating",
+"Compromising"
+],
+"a": "F"
+},
+{
+"id": 3551,
+"field": "chemistry",
+"q": "The $J=2$ to 3 rotational transition in a certain diatomic molecule occurs at $126.4 \\mathrm{GHz}$, where $1 \\mathrm{GHz} \\equiv 10^9 \\mathrm{~Hz}$. Find the frequency of the $J=5$ to 6 absorption in this molecule.",
+"choices": [
+"315.2 $\\mathrm{GHz}$",
+"252.8 $\\mathrm{GHz}$",
+"158.6 $\\mathrm{GHz}$",
+"347.2 $\\mathrm{GHz}$",
+"283.2 $\\mathrm{GHz}$",
+"210.8 $\\mathrm{GHz}$",
+"189.6 $\\mathrm{GHz}$",
+"226.4 $\\mathrm{GHz}$",
+"126.4 $\\mathrm{GHz}$",
+"378.0 $\\mathrm{GHz}$"
+],
+"a": "B"
+},
+{
+"id": 10659,
+"field": "computer science",
+"q": "Two processors, M-5 and M-7, implement the same instruction set. Processor M-5 uses a 5-stage pipeline and a clock cycle of 10 nanoseconds. Processor M-7 uses a 7-stage pipeline and a clock cycle of 7.5 nanoseconds. Which of the following is (are) true?\nI. M-7’s pipeline has better maximum throughput than M-5’s pipeline.\nII. The latency of a single instruction is shorter on M-7’s pipeline than on M-5’s pipeline.\nIII. Programs executing on M-7 will always run faster than programs executing on M-5.",
+"choices": [
+"All three statements are true",
+"None of the statements are true",
+"I only",
+"II only",
+"I and II",
+"I and II only",
+"II and III only",
+"II and III",
+"I and III",
+"III only"
+],
+"a": "C"
+},
+{
+"id": 7263,
+"field": "economics",
+"q": "What is the economic effect of the increase in the number of financial intermediaries?",
+"choices": [
+"Decreases the diversity of financial products available",
+"Decreases the number of financial intermediaries",
+"Reduces the overall liquidity in the financial system",
+"Decreases the velocity of money",
+"Leads to a decrease in consumer lending options",
+"Increases the velocity of money",
+"Has no effect on the velocity of money",
+"Enhances the direct investment into the economy",
+"Increases the cost of capital for businesses",
+"Stabilizes the stock market volatility"
+],
+"a": "F"
+},
+{
+"id": 12199,
+"field": "engineering",
+"q": "A chamber contains 5 lbm of an ideal gas, initially at a temperature of 100°F. The gas then undergoes a reversible isobaric process during which 500 Btu are added to the gas as heat. Determine the final temperature of the gas, assuming that the following properties of the gas are known. R = 0.0641 Btu/lbm -°R[0.2684 kJ/kg-°K] k = 1.147",
+"choices": [
+"200°F",
+"400°F",
+"500°F",
+"300°F"
+],
+"a": "D"
+},
+{
+"id": 6317,
+"field": "health",
+"q": "Intestinal motility is a complex process, orchestrated by nerves, hormones and the presence of food in the stomach. Which statement about this process is correct?\n",
+"choices": [
+"At the start of a meal, the stomach increases its \"tone\" in order to develop pressure which will lead to expulsion of its contents, via the pylorus",
+"The presence of partially digested fat and starch in the duodenum, speeds up intestinal motility",
+"The migrating motor complex is chiefly responsible for the absorption of nutrients after a meal has been consumed",
+"The migrating motor complex is chiefly responsible for peristaltic movement of food after a meal has been consumed",
+"The release of glucagon after eating a meal will speed up the emptying of the stomach",
+"The stomach decreases its \"tone\" at the end of a meal to develop pressure which will lead to expulsion of its contents, via the pylorus",
+"The presence of partially digested fat and starch in the duodenum, slows intestinal motility",
+"The release of insulin after eating a meal will speed up the emptying of the stomach",
+"The presence of partially digested protein and fiber in the duodenum, speeds up intestinal motility"
+],
+"a": "G"
+},
+{
+"id": 4737,
+"field": "history",
+"q": "There is evidence that premodern Homo sapiens existed:",
+"choices": [
+"500,000 to 100,000 years ago.",
+"800,000 to 200,000 years ago.",
+"200,000 to 50,000 years ago.",
+"700,000 to 40,000 years ago.",
+"600,000 to 30,000 years ago.",
+"100,000 to 10,000 years ago.",
+"1,000,000 to 500,000 years ago.",
+"900,000 to 10,000 years ago.",
+"400,000 to 10,000 years ago.",
+"300,000 to 20,000 years ago."
+],
+"a": "E"
+},
+{
+"id": 1583,
+"field": "law",
+"q": "A man conveys to his wife's cousin a property to \"cousin and the heirs of his body.\" He then conveys the same property to his niece in fee simple. Under modern real estate laws and practice in most states today, what interest if any does his niece have?",
+"choices": [
+"The conveyance gives the niece nothing because the property was already conveyed in fee simple to his wife's cousin.",
+"She has an executory interest.",
+"She has a fee simple.",
+"She has a vested remainder.",
+"She gets a leasehold interest.",
+"She has a partial right, shared with the cousin's heirs.",
+"A contingent remainder based upon whether or not cousin has heirs.",
+"She gets a life estate.",
+"She gets a reversion in case the cousin has no heir of his body at his death."
+],
+"a": "A"
+},
+{
+"id": 8835,
+"field": "math",
+"q": "How many ways are there to divide a set of 8 elements into 5 non-empty ordered subsets?",
+"choices": [
+"5000",
+"10000",
+"9450",
+"15000",
+"11760",
+"8000",
+"7500",
+"12000",
+"6720",
+"15625"
+],
+"a": "E"
+},
+{
+"id": 5148,
+"field": "other",
+"q": "What differences emerged with regard to theorizing on both sides of the Atlantic?",
+"choices": [
+"From a US perspective, it is common to regard the main voice of security to be external. The question of what should or what should not count as security issues and how to conceptualize security.",
+"The European school is based on a hegemonic form of knowledge. Knowledge is conceived as the understanding of causal mechanisms in relation to the material on which they act.",
+"The different forms of knowledge relate to a conflicting conception of the relationship to policy: the problem-solving tradition in US political science vs. the critical studies in Europe.",
+"Theorizing has parallel theoretical forms of knowledge based on empirically substantiated cause-and-effect relationships."
+],
+"a": "C"
+},
+{
+"id": 10951,
+"field": "philosophy",
+"q": "Select the best translation into predicate logic: Abdul and Cleopatra are Egyptian.",
+"choices": [
+"Ea • Ec",
+"Ea ∨ c",
+"Ex • Ey",
+"Ex • Ec",
+"Ex ∨ Ey",
+"Ea • c",
+"Ae ∨ Ce",
+"Ey • Ec",
+"Ae • Ce",
+"Ea ∨ Ec"
+],
+"a": "A"
+},
+{
+"id": 9963,
+"field": "physics",
+"q": "An electron on the axis of an electric dipole is $25 \\mathrm{~nm}$ from the center of the dipole. What is the magnitude of the electrostatic force on the electron if the dipole moment is $3.6 \\times 10^{-29} \\mathrm{C} \\cdot \\mathrm{m}$ ? Assume that $25 \\mathrm{~nm}$ is much larger than the separation of the charged particles that form the dipole.",
+"choices": [
+"$6.6$$10^{-15} \\mathrm{~N}$ ",
+"$2.1 \\times 10^{-15} \\mathrm{~N}$",
+"$4.4 \\times 10^{-15} \\mathrm{~N}$",
+"$3.0 \\times 10^{-15} \\mathrm{~N}$",
+"$7.8 \\times 10^{-15} \\mathrm{~N}$",
+"$7.3 \\times 10^{-15} \\mathrm{~N}$",
+"$9.7 \\times 10^{-15} \\mathrm{~N}$",
+"$1.8 \\times 10^{-15} \\mathrm{~N}$",
+"$8.4 \\times 10^{-15} \\mathrm{~N}$",
+"$5.2 \\times 10^{-15} \\mathrm{~N}$"
+],
+"a": "A"
+},
+{
+"id": 2142,
+"field": "psychology",
+"q": "Your new ‘client is a 37-year-old woman whose symptoms meet the diagnostic criteria for Major Depressive Disorder. After your third session with her, she tells you that she was in treatment with another psychologist but terminated after the psychologist made sexual advances toward her. She does not want you to discuss this matter with anyone. To be consistent with the provisions of the ethics codes of the American and Canadian Psychology Association, your best course of action would be to:",
+"choices": [
+"Refuse to continue therapy until she allows you to report the unethical behavior.",
+"Inform the client of the limits of confidentiality and insist on reporting the unethical behavior.",
+"discuss the client's options with her and maintain her confidentiality unless she signs a release.",
+"contact the Ethics Committee to determine what the appropriate steps would be in this situation.",
+"Contact the police to report the other psychologist's behavior.",
+"Discuss the situation with your supervisor before proceeding.",
+"inform the client of the limits of confidentiality and contact the other psychologist.",
+"inform the client of the limits of confidentiality and report the unethical behavior.",
+"Inform the client that you cannot continue therapy due to a conflict of interest.",
+"Continue therapy without addressing the issue."
+],
+"a": "C"
+},
+{
+"id": 3197,
+"field": "biology",
+"q": "What roles does glucose play in cellmetabolism ?",
+"choices": [
+"Glucose is the primary source of energy for all cells, can be converted to glycogen and stored, and can be converted into fat for storage.",
+"Glucose can only be converted into fat",
+"Glucose is exclusively used in the synthesis of amino acids",
+"Glucose can be stored only in the form of starch in human cells",
+"Glucose is only used for energy production",
+"Glucose can be directly converted into protein",
+"Glucose cannot be stored in any form",
+"Glucose is used to produce nucleic acids exclusively",
+"Glucose is only used as a structural component in cells",
+"Glucose is not involved in cell metabolism but is only a dietary fiber"
+],
+"a": "A"
+},
+{
+"id": 421,
+"field": "business",
+"q": "A bedroom set with a list price of $1010 was advertised for sale at a $35 reduction. Using the installment plan, the bedroom set can be purchased for a down payment of $337.60 and 18 monthly payments of $43.61. Find the sale price and the finance charge for the furniture.",
+"choices": [
+"Sale price is $1122.58 and finance charge is $975",
+"Sale price is $1010 and finance charge is $1122.58",
+"Sale price is $975 and finance charge is $112.58",
+"Sale price is $1085 and finance charge is $272.58",
+"Sale price is $975 and finance charge is $1122.58",
+"Sale price is $1122.58 and finance charge is $112.58",
+"Sale price is $850 and finance charge is $272.58",
+"Sale price is $850 and finance charge is $147.58",
+"Sale price is $975 and finance charge is $147.58",
+"Sale price is $1010 and finance charge is $147.58"
+],
+"a": "I"
+},
+{
+"id": 4273,
+"field": "chemistry",
+"q": "Assume that all gases are perfect and that data refer to 298.15 K unless otherwise stated. Calculate the molar entropy of a constant-volume sample of neon at $500 \\mathrm{~K}$ given that it is $146.22 \\mathrm{~J} \\mathrm{~K}^{-1} \\mathrm{~mol}^{-1}$ at $298 \\mathrm{~K}$.",
+"choices": [
+"142.55$\\mathrm{J} \\mathrm{K}^{-1} \\mathrm{~mol}^{-1}$",
+"157.89$\\mathrm{J} \\mathrm{K}^{-1} \\mathrm{~mol}^{-1}$",
+"162.33$\\mathrm{J} \\mathrm{K}^{-1} \\mathrm{~mol}^{-1}$",
+"160.43$\\mathrm{J} \\mathrm{K}^{-1} \\mathrm{~mol}^{-1}$",
+"145.10$\\mathrm{J} \\mathrm{K}^{-1} \\mathrm{~mol}^{-1}$",
+"165.75$\\mathrm{J} \\mathrm{K}^{-1} \\mathrm{~mol}^{-1}$",
+"150.00$\\mathrm{J} \\mathrm{K}^{-1} \\mathrm{~mol}^{-1}$",
+"152.67$\\mathrm{J} \\mathrm{K}^{-1} \\mathrm{~mol}^{-1}$",
+"148.92$\\mathrm{J} \\mathrm{K}^{-1} \\mathrm{~mol}^{-1}$",
+"155.30$\\mathrm{J} \\mathrm{K}^{-1} \\mathrm{~mol}^{-1}$"
+],
+"a": "H"
+},
+{
+"id": 10449,
+"field": "computer science",
+"q": "Hash tables can contribute to an efficient average-case solution for all of the problems described below EXCEPT:",
+"choices": [
+"Key comparison: Given two keys, determine if they are identical or different.",
+"Counting distinct values: Given a set of n keys, determine the number of distinct key values.",
+"Dynamic dictionary: Support the operations of insert, delete, and search in a dictionary.",
+"Range search: Given values a and b, find all the records whose key value is in the range a, b.",
+"Symbol table lookup: Given a program identifier, find its type and address.",
+"Frequency count: Given a set of n keys, determine how many times each key appears.",
+"Unique key identification: Given a key, find if it is unique in the set.",
+"Sequential search: Given a key value, find the first occurrence of the key in the set."
+],
+"a": "D"
+},
+{
+"id": 7271,
+"field": "economics",
+"q": "Why do the Treasury and the FED usually attempt to lower the long-term rates of interest, and simultaneously to raise the short-term rates?",
+"choices": [
+"Lowering both long-term and short-term rates promotes borrowing and reduces savings",
+"Raising both long-term and short-term rates controls inflation and reduces public spending",
+"Raising short-term rates encourages domestic investment, while lowering long-term rates leads to economic overheating",
+"Interest rates have no effect on economy or foreign investment",
+"Lowering long-term rates increases the money supply, while raising short-term rates prevents economic bubbles",
+"Raising long-term rates discourages domestic economy",
+"Lowering short-term rates stimulates exports, while raising long-term rates stabilizes the currency",
+"Lowering long-term interest rates stimulates domestic economy and raising short-term rates encourages foreign investment",
+"Lowering long-term rates discourages savings, while raising short-term rates increases inflation",
+"Lowering short-term rates discourages foreign investment"
+],
+"a": "H"
+},
+{
+"id": 11344,
+"field": "engineering",
+"q": "The bulk temperature of water is to be raised from 50°F (283.3°K) to 80°F (300°K) by passing it through a 2 in. I.D. (0.0508m) smooth piping, which has a constant wall temperature of 210°F (372.2°K). If the average fluid velocity is 10 ft/sec, determine the length of piping needed.",
+"choices": [
+"14.02 ft",
+"10.56 ft",
+"18.34 ft",
+"12.76 ft",
+"15.24 ft",
+"9.84 ft",
+"8.92 ft",
+"20.48 ft",
+"22.63 ft",
+"16.40 ft"
+],
+"a": "D"
+},
+{
+"id": 6331,
+"field": "health",
+"q": "The coding sequences of genes are called:",
+"choices": [
+"extrons.",
+"nucleotides.",
+"promoters.",
+"anticodons.",
+"genomes.",
+"operons.",
+"codons.",
+"alleles.",
+"exons.",
+"introns."
+],
+"a": "I"
+},
+{
+"id": 4896,
+"field": "history",
+"q": "This question refers to the following information.\n\"The Chinese are all infidels: they worship images, and burn their dead just like the [Hindus]. The King of China is a Tartar, and one of the descendants of [Ghenghis] Khan…In all the Chinese provinces, there is a town for the [Muslims], and in this they reside. They also have cells, colleges, and mosques, and are made much of by the Kings of China…\nWhen we approached this city [of Hangzhou] we were met by its judge, the [elders] of Islamism, and the great merchants. The [Muslims] are exceedingly numerous here. This whole city is surrounded by a wall: each of the six [districts of Hangzhou] is also surrounded by a wall. In the first reside the guards, with their commander. I was told that, in the muster-rolls, these amount to twelve thousand…In the second division are the Jews, Christians, and the Turks who worship the sun: these are numerous, their number is not known: and theirs is the most beautiful city. Their streets are well disposed, and their great men are exceedingly wealthy. There are in the city a great number of [Muslims], with some of whom I resided for fifteen days; and was treated most [honorably]…\"\nIbn Battuta, Voyages, 1332–1346 C.E.\nCompared to the observations expressed in the excerpt, Mongol administration of its Russian domains in the period 600 C.E. to 1450 C.E. differed in that it",
+"choices": [
+"resulted in the isolation of Russian territories, while the Mongol administration in China facilitated international trade and communication",
+"was only tolerant of Orthodox Christianity, while the Mongol administration in China favored many religious traditions",
+"relied heavily on tribute from the Russian principalities, while the Mongol administration in China emulated a centralized Chinese bureaucratic state",
+"granted autonomy to local rulers, while the Mongol administration in China imposed direct control",
+"imposed Islamic law in its domains, while the Mongol administration in China allowed for diverse religious practices",
+"was viewed favorably by its subjects, while the Mongol administration in China encountered immense domestic unrest",
+"led to the decline of cities, while the Mongol administration in China encouraged urban development",
+"lacked a well-defined administrative structure, while the Mongol administration in China established a robust bureaucratic system",
+"stimulated Russian export of trade goods to China, while the Mongol administration in China intentionally curtailed Chinese economic activity",
+"discouraged inter-cultural exchanges, while the Mongol administration in China promoted cultural integration"
+],
+"a": "C"
+},
+{
+"id": 1450,
+"field": "law",
+"q": "A ski resort had a lift that carried customers from the bottom to the top of the ski slope. One afternoon, the lift suddenly broke down because of a power failure in the area. A customer was suspended in his lift chair, one-third of the way up the hill and 50 feet above the ground. The customer remained on the lift for five hours until power was restored. He was then returned uninjured to the bottom of the hill. In a suit against the ski resort, the customer is likely to have action for",
+"choices": [
+"intentional infliction of emotional distress.",
+"assault.",
+"false imprisonment.",
+"invasion of privacy.",
+"negligence.",
+"battery.",
+"breach of contract.",
+"defamation.",
+"no cause of action.",
+"trespass."
+],
+"a": "I"
+},
+{
+"id": 8250,
+"field": "math",
+"q": "A baker made 232 muffins. He sent 190 of the muffins to a local hotel. He will put the rest of the muffins in boxes. Each box can hold 6 muffins. Which equation can be used to find 6, the number of boxes the baker will need?",
+"choices": [
+"(232 - 190)x6=b",
+"(232 + 190)/6x190=b",
+"(232 - 190)x6+190=b",
+"(232 - 190)x6/190=b",
+"6/(232 - 190)=b",
+"(232 - 190)/6=b",
+"(232 x 190)/6=b",
+"(232 + 190)x6=b",
+"(232 + 190)/6=b",
+"(232 x 190)x6=b"
+],
+"a": "F"
+},
+{
+"id": 5599,
+"field": "other",
+"q": "The egg can be fertilized until about _______ after ovulation.",
+"choices": [
+"48 hours",
+"6 hours",
+"36 hours",
+"24 hours",
+"1 month",
+"1 week",
+"12 hours",
+"Immediately after ovulation",
+"72 hours",
+"2 weeks"
+],
+"a": "D"
+},
+{
+"id": 11007,
+"field": "philosophy",
+"q": "When was the current Dalai Lama born?",
+"choices": [
+"1955",
+"1985",
+"1975",
+"1990",
+"2000",
+"1965",
+"1900",
+"1925",
+"1940",
+"1935"
+],
+"a": "J"
+},
+{
+"id": 10269,
+"field": "physics",
+"q": "Calculate the de Broglie Wavelength, in nm, of an electron with kinetic energy 50 eV.",
+"choices": [
+"0.27",
+"2.75",
+"7.25",
+"1.70",
+"3.40",
+"0.85",
+"0.17",
+"5.00",
+"12.00",
+"0.50"
+],
+"a": "G"
+},
+{
+"id": 2424,
+"field": "psychology",
+"q": "Describe Spitz's (1945) study of sensory deprivation in a socialsetting. What do his findingssuggest ?",
+"choices": [
+"Social deprivation has no significant impact on emotional growth",
+"Sensory and social deprivation enhance development",
+"Sensory deprivation can improve problem-solving abilities",
+"Spitz's study suggests that social deprivation can lead to accelerated cognitive development",
+"Sensory and social deprivation only affect physical growth",
+"Sensory and social deprivation only affect language development",
+"Sensory deprivation is beneficial for short periods",
+"Sensory deprivation has no effect on development",
+"Sensory and social deprivation can adversely affect normal development",
+"Sensory and social deprivation lead to improved social skills later in life"
+],
+"a": "I"
+},
+{
+"id": 3030,
+"field": "biology",
+"q": "A typical bacterial cell has a cell wall and plasma membrane. If the cell wall is removed by treatment withlysozyme, an enzyme that selectively dissolves the cell wall material, will the bacteria live? Explain. What is the biochemicaldifference between the cell walls of bacteria, and plants?",
+"choices": [
+"The bacterial cell can live without its cell wall in an isotonic medium, where the osmotic pressure is equal to the bacterial protoplasm. The cell wall of bacteria is composed of insoluble peptidoglycan, while the cell wall in eucaryotes is composed of cellulose.",
+"The bacterial cell will immediately die without its cell wall, as the plasma membrane alone cannot withstand osmotic pressure. The cell wall of bacteria is similar to that of plants, both composed of cellulose.",
+"The bacterial cell can live without its cell wall as long as it is provided with an external structural support. The cell wall of bacteria is composed of a complex mixture of proteins and carbohydrates, distinct from the cellulose-based cell walls of plants.",
+"The cell wall in eucaryotes is composed of peptidoglycan.",
+"The bacterial cell can only live without its cell wall in a hypertonic medium, where the osmotic pressure is higher outside than inside the bacterial protoplasm. The cell wall of bacteria is composed of chitin, while the cell wall in eucaryotes is composed of cellulose.",
+"The bacterial cell can survive without its cell wall in a hypotonic medium, where the osmotic pressure is lower outside than inside the bacterial protoplasm. The cell wall of bacteria is made of glycoproteins, in contrast to the cellulose in plant cell walls.",
+"The bacterial cell cannot survive without its cell wall in any circumstances.",
+"The cell wall of bacteria is composed of lipids.",
+"The bacterial cell wall can regenerate quickly after removal, allowing the bacteria to survive without it temporarily. The biochemical difference is that bacterial cell walls have a higher lipid content compared to the cellulose-rich cell walls of plants.",
+"The bacterial cell cannot live without its cell wall because it provides essential nutrients. The cell walls of bacteria are made primarily of lignin, whereas plant cell walls are composed of cellulose and lignin."
+],
+"a": "A"
+},
+{
+"id": 603,
+"field": "business",
+"q": "A machinist spent 23(1/2) hours working on a part. If he is paid at the rate of $3.90 per hour , what was the cost of his labor for the part.",
+"choices": [
+"$76.50",
+"$89.25",
+"$120.75",
+"$91.65",
+"$98.70",
+"$105.30",
+"$102.90",
+"$85.50",
+"$115.40",
+"$93.45"
+],
+"a": "D"
+},
+{
+"id": 4074,
+"field": "chemistry",
+"q": "What is the empirical formula of a compound that is 51.9% carbon, 4.86% hydrogen, and 43.2% bromine",
+"choices": [
+"C6H7Br",
+"C5H3Br",
+"C10H8Br",
+"C7H6Br2",
+"C6H4Br3",
+"C12H22Br",
+"C8H9Br",
+"C9H10Br",
+"C11H12Br",
+"C7H5Br"
+],
+"a": "G"
+},
+{
+"id": 10584,
+"field": "computer science",
+"q": "The following procedure is intended to return the number of times the value val appears in the list myList. The procedure does not work as intended.\n Line 1: PROCEDURE countNumOccurences(myList, val)\n Line 2: {\n Line 3: FOR EACH item IN myList\n Line 4: {\n Line 5: count 0\n Line 6: IF(item = val)\n Line 7: {\n Line 8: count count + 1\n Line 9: }\n Line 10: }\n Line 11: RETURN(count)\n Line 12:}\n Which of the following changes can be made so that the procedure will work as intended?",
+"choices": [
+"Moving the statement in line 8 so that it appears between lines 9 and 10",
+"Changing line 1 to PROCEDURE countNumOccurences(val, myList)",
+"Changing line 6 to IF(item = count)",
+"Adding a new line after line 6 that states count = 0",
+"Moving the statement in line 5 so that it appears between lines 2 and 3",
+"Changing line 5 to count = 1",
+"Changing line 6 to IF(myList[item] = val)",
+"Moving the statement in line 11 so that it appears between lines 9 and 10",
+"Changing line 8 to count = count + val",
+"Changing line 8 to count = val + 1"
+],
+"a": "E"
+},
+{
+"id": 7230,
+"field": "economics",
+"q": "According to the quantity theory of money increasing the money supply serves to",
+"choices": [
+"increase long-run output with no significant impact on inflation.",
+"have no significant impact on either output or inflation.",
+"lower the unemployment rate while also lowering the rate of inflation.",
+"increase short-run output but it is the source of long-run inflation.",
+"increase the nation's long-run capacity to produce.",
+"stimulate long-run production and employment with significant short-run inflation.",
+"decrease the rate of inflation with no significant impact on output.",
+"stimulate short-run production and employment with very little long-run inflation.",
+"increase the unemployment rate while also raising the rate of inflation.",
+"decrease both short-run output and long-run inflation."
+],
+"a": "D"
+},
+{
+"id": 11959,
+"field": "engineering",
+"q": "Water at 70°F is flowing through an R.C.C. pipe, at a volumetric flow rate of 15 ft^3/s. Determine the diameter of the pipe, if the pressure loss must not exceed 4.8 ft. in a length of 1000 ft.",
+"choices": [
+"2.35 ft",
+"1.97 ft",
+"2.20 ft",
+"2.04 ft",
+"1.75 ft",
+"1.65 ft",
+"2.5 ft",
+"2.10 ft",
+"1.8 ft",
+"1.90 ft"
+],
+"a": "D"
+},
+{
+"id": 6285,
+"field": "health",
+"q": "What must you ensure before a speaking valve is used?",
+"choices": [
+"The patient has no difficulty in breathing.",
+"It is 24 hours after the tracheostomy tube was first inserted.",
+"The patient is able to speak clearly.",
+"The patient's vital signs are stable.",
+"That the patient is not on a ventilator.",
+"It is seven days after the tracheostomy tube was first inserted.",
+"That the patient is able to swallow properly.",
+"The cuff is inflated.",
+"The cuff is deflated.",
+"The cuff is partially deflated."
+],
+"a": "I"
+},
+{
+"id": 4863,
+"field": "history",
+"q": "The Chinese process of divining the future by examining fired animal bones is called:",
+"choices": [
+"hang-t'u.",
+"scapulimancy",
+"I Ching",
+"Geomancy",
+"Kau Cim",
+"cylinder seal prophecy",
+"Tung Shing",
+"sarsen divination"
+],
+"a": "B"
+},
+{
+"id": 1127,
+"field": "law",
+"q": "Which of the following cases best illustrates the 'living instrument principle' used by the European Court of Human Rights?",
+"choices": [
+"McCann v UK (1995)",
+"Soering v UK (1989)",
+"A v UK (2009)",
+"Marper v UK (2008)",
+"Goodwin v UK (2002)",
+"Golder v UK (1978)",
+"Tyrer v UK (1978)",
+"Osman v UK (1998)"
+],
+"a": "E"
+},
+{
+"id": 7949,
+"field": "math",
+"q": "What is the greatest possible quotient of any two distinct members of the set $\\{\\frac{2}{5}, \\frac{1}{2},5,10\\}$? Specifically, we wish to maximize $\\frac{x}{y}$, where $x$ and $y$ are chosen from the previous set.",
+"choices": [
+"100",
+"2",
+"20",
+"4",
+"15",
+"25",
+"5",
+"30",
+"50",
+"10"
+],
+"a": "F"
+},
+{
+"id": 5923,
+"field": "other",
+"q": "Palmyra Co. has net income of $11,000, a positive $1,000 net cumulative effect of a change in accounting principle, a $3,000 unrealized loss on available-for-sale securities, a positive $2,000 foreign currency translation adjustment, and a $6,000 increase in its common stock. What amount is Palmyra’s comprehensive income?",
+"choices": [
+"$17,000",
+"$13,000",
+"$14,000",
+"$12,000",
+"$10,000",
+"$15,000",
+"$16,000",
+"$11,000",
+"$4,000",
+"$9,000"
+],
+"a": "E"
+},
+{
+"id": 10948,
+"field": "philosophy",
+"q": "Identify the antecedent of the following conditional proposition: The Bees win their first game only if either the Aardvarks or the Chipmunks do not win their first games.",
+"choices": [
+"The Bees do not win their first game.",
+"Both the Aardvarks and the Chipmunks do not win their first games.",
+"The Chipmunks do not win their first game.",
+"The Chipmunks win their first game.",
+"Both the Aardvarks and the Chipmunks win their first games.",
+"Either the Aardvarks or the Chipmunks do not win their first games.",
+"The Aardvarks do not win their first game.",
+"The Bees win their first game.",
+"The Aardvarks win their first game.",
+"Either the Aardvarks or the Chipmunks win their first games."
+],
+"a": "H"
+},
+{
+"id": 9158,
+"field": "physics",
+"q": "Find the value of (I / I_0) for the first diagonal maximum of the Fraunhoferdiffraction pattern of a circular aperture.",
+"choices": [
+"0.145",
+"0.215",
+"0.155",
+"0.125",
+"0.175",
+"0.165",
+"0.185",
+"0.235",
+"0.205",
+"0.195"
+],
+"a": "E"
+},
+{
+"id": 2530,
+"field": "psychology",
+"q": "Which of the following is the best example of an attribute that is culturally-based rather than primarily psychologically-based?",
+"choices": [
+"Having the desire to reproduce",
+"Following a particular dress code",
+"Arriving on time for work",
+"Fearing death",
+"Preference for certain types of foods",
+"Responding to physical pain",
+"Caring for one's children",
+"Needing sleep",
+"Seeking safety",
+"Seeking food and water"
+],
+"a": "C"
+},
+{
+"id": 3266,
+"field": "biology",
+"q": "Crossing-over during meiosis permits scientists to determine",
+"choices": [
+"the rate of mutations",
+"the chance for variation in zygotes",
+"the age of an organism",
+"the potential for genetic disorders",
+"the sequence of DNA bases",
+"the rate of cell division",
+"the number of chromosomes in a cell",
+"which traits are dominant or recessive",
+"the sex of an organism",
+"the distance between genes on a chromosome"
+],
+"a": "J"
+},
+{
+"id": 373,
+"field": "business",
+"q": "Mr. Joseph Miles and Mr. Gary Rose are partners in a manufacturing company. Mr. Miles receives a salary of $600 a month, and the balance of the profits is to be divided equally. During their first year, profits were $6,000. How much did each receive?",
+"choices": [
+"Mr. Miles received $7,800 and Mr. Rose received $1,800",
+"Mr. Miles received $3,600 and Mr. Rose received $2,400",
+"Mr. Miles received $6,000 and Mr. Rose received $600",
+"Mr. Miles received $6,600 and Mr. Rose lost $600",
+"Mr. Miles received $8,400 and Mr. Rose received $2,400",
+"Mr. Miles received $9,000 and Mr. Rose received $3,000",
+"Mr. Miles received $4,800 and Mr. Rose received $1,200",
+"Mr. Miles received $5,400 and Mr. Rose received $600",
+"Mr. Miles received $7,200 and Mr. Rose lost $600",
+"Mr. Miles received $7,200 and Mr. Rose received $600"
+],
+"a": "D"
+},
+{
+"id": 3526,
+"field": "chemistry",
+"q": "An unknown substance is found to have a high melting point. In addition, it is a poor conductor of electricity and does not dissolve in water. The substance most likely contains",
+"choices": [
+"dipole-dipole bonding",
+"ionic bonding",
+"covalent network bonding",
+"nonpolar covalent bonding",
+"coordinate covalent bonding",
+"London dispersion bonding",
+"van der Waals bonding",
+"metallic bonding",
+"hydrogen bonding",
+"polar covalent bonding"
+],
+"a": "C"
+},
+{
+"id": 10481,
+"field": "computer science",
+"q": "Of the following problems concerning a given undirected graph G, which is currently known to be solvable in polynomial time?",
+"choices": [
+"Finding the longest path in G",
+"Finding a longest simple cycle in G",
+"Finding all Hamiltonian cycles in G",
+"Finding a largest clique in G",
+"Finding a minimum vertex cover in G",
+"Finding a maximum independent set in G",
+"Finding a minimum dominating set in G",
+"Finding a maximum clique in G",
+"Finding a shortest cycle in G"
+],
+"a": "I"
+},
+{
+"id": 7205,
+"field": "economics",
+"q": "What is the difference between explicit and tacit collusion?",
+"choices": [
+"Explicit collusion is an open agreement between companies on pricing, while tacit collusion implies similar pricing without any agreement.",
+"Explicit collusion involves a formal contract, while tacit collusion is based on informal social interactions.",
+"Explicit collusion is legal while tacit collusion is not",
+"Explicit collusion happens only in international markets, while tacit collusion is confined to domestic markets.",
+"Explicit collusion is based on verbal agreements, while tacit collusion relies on written contracts.",
+"Explicit collusion involves price fixing, while tacit collusion involves product quality fixation",
+"Explicit collusion occurs in retail markets, while tacit collusion occurs in wholesale markets.",
+"Explicit collusion requires physical meetings, while tacit collusion can be done online",
+"Explicit collusion is monitored by regulatory authorities, while tacit collusion goes undetected.",
+"Explicit collusion is always done in secret, while tacit collusion is done openly."
+],
+"a": "A"
+},
+{
+"id": 11804,
+"field": "engineering",
+"q": "The directivity of an antenna is 50 and the antenna operates ata wavelength of 4 meters. What is its maximumeffective aperture?",
+"choices": [
+"100 meter^2",
+"50 meter^2",
+"12.7 meter^2",
+"200 meter^2",
+"25 meter^2",
+"4 meter^2",
+"80 meter^2",
+"63.6 meter^2",
+"16 meter^2",
+"31.8 meter^2"
+],
+"a": "H"
+},
+{
+"id": 6796,
+"field": "health",
+"q": "A 17-year-old girl is brought to the emergency department 15 minutes after being stung by a bee. She has mild lightheadedness but no difficulty swallowing. Her temperature is 37.1°C (98.8°F), pulse is 100/min, respirations are 30/min, and blood pressure is 115/70 mm Hg. Physical examination shows no urticaria. Bilateral wheezing is heard on auscultation of the chest. Which of the following types of drugs is the most appropriate pharmacotherapy for this patient?",
+"choices": [
+"α1-Adrenergic antagonist",
+"α1-Adrenergic agonist",
+"Non-selective β-Adrenergic antagonist",
+"β1-Adrenergic agonist",
+"β2-Adrenergic antagonist",
+"α2-Adrenergic antagonist",
+"β2-Adrenergic agonist",
+"Non-selective β-Adrenergic agonist",
+"α2-Adrenergic agonist",
+"β1-Adrenergic antagonist"
+],
+"a": "G"
+},
+{
+"id": 4838,
+"field": "history",
+"q": "The significance of Frere's discovery was that what he found was located:",
+"choices": [
+"inside a previously undiscovered pyramid.",
+"in the depths of the ocean, near the remains of a sunken ship.",
+"on a remote island, far from known human settlements.",
+"on the surface, above the remains of extinct animals.",
+"beneath the remains of extinct animals.",
+"in a region of Africa where no one thought humans had ever lived.",
+"on top of the ruins of a Medieval castle.",
+"in the heart of a bustling modern city, underneath a skyscraper.",
+"within the remnants of a prehistoric cave dwelling.",
+"in a place where only dinosaur fossils had been found."
+],
+"a": "E"
+},
+{
+"id": 1920,
+"field": "law",
+"q": "A supplier of ink for printers sent the following letter to all of its customers:\"Closeout special! We have decided to no longer stock green ink cartridges. We have on hand a limited supply of green ink cartridges for all printers; when they're gone, they're gone! Please submit your orders as soon as possible to make sure your order can be filled. \"One of the regular customers of the supplier sent the following reply by fax:\"Sorry to hear that you will no longer carry green ink cartridges, since that is one of our favorite colors. Please ship 100 green ink cartridges to our office as soon as possible. \"The supplier faxed an acknowledgement of the order to the customer with a promise that the cartridges would be shipped out in one week. The next day, the supplier received the following e-mail from the customer:\"Please cancel our order. We just discovered that we already have plenty of green ink cartridges in inventory. \" The supplier proceeded to sell its entire stock of green ink cartridges at its asking price to other customers. In an action for breach of contract by the supplier against the customer, what is the maximum amount of damages that the supplier should be entitled to recover?",
+"choices": [
+"Consequential damages, since the green ink cartridges were unique because they were the last of their kind to be offered for sale by the supplier.",
+"The cost of the ink cartridges plus any loss in profit from the potential sale to other customers.",
+"$10,000, which is double the asking price of the cartridges, as a penalty for the customer's late cancellation.",
+"Only incidental damages, if any, that the supplier has incurred in preparing the green ink cartridges for shipment to the customer before receiving the customer's e-mail.",
+"The cost of the ink cartridges plus the cost of shipping, as the supplier had already promised to ship them out.",
+"$5,000, which was the asking price for the 100 green ink cartridges ordered.",
+"The cost of the ink cartridges plus any loss in profit from the sale to other customers, since the supplier had to sell the cartridges at a lower price.",
+"The full cost of the cartridges plus any additional costs incurred in the sale to other customers.",
+"Nothing.",
+"Any additional costs incurred by the supplier in obtaining replacement cartridges to fulfill the customer's order."
+],
+"a": "D"
+},
+{
+"id": 8077,
+"field": "math",
+"q": "If A and B are both orthogonal square matrices, and det A = -det B. What is det(A+B)? Return the numerical value.",
+"choices": [
+"3.0",
+"0.0",
+"-2.0",
+"0.5",
+"-1.0",
+"-3.0",
+"4.0",
+"2.0",
+"1.0",
+"-0.5"
+],
+"a": "B"
+},
+{
+"id": 5828,
+"field": "other",
+"q": "What is the name of the character Played by Woody Allen in the 1967 James Bond film 'Casino Royale'?",
+"choices": [
+"Sir Charles Lytton",
+"Vesper Lynd",
+"Little Jimmy Bond",
+"Felix Leiter",
+"Q",
+"M",
+"Lord James Bond",
+"Ernst Stavro Blofeld",
+"Dr Evil",
+"Dr. No"
+],
+"a": "C"
+},
+{
+"id": 11205,
+"field": "philosophy",
+"q": " Which bodhisattva is known for conducting the souls of dead children to salvation?",
+"choices": [
+"Kannon",
+"Shakyamuni",
+"Manjusri",
+"Guan-yin",
+"Tara",
+"Avalokiteshvara",
+"Vajrapani",
+"Ojizo-sama",
+"Amitabha",
+"Maitreya"
+],
+"a": "H"
+},
+{
+"id": 9844,
+"field": "physics",
+"q": "The image produced by a concave mirror is at -16.2m, and the magnification is 1.79. What is the object distance in terms of meter?",
+"choices": [
+"6.34",
+"9.05",
+"14.7",
+"8.46",
+"11.2",
+"12.3",
+"10.6",
+"7.89",
+"5.21",
+"13.8"
+],
+"a": "B"
+},
+{
+"id": 2430,
+"field": "psychology",
+"q": "Briefly describe the process of labor.",
+"choices": [
+"Labor is a routine medical check-up schedule during pregnancy",
+"Labor is the process of fetal development",
+"Labor is the healing period after the baby has been delivered",
+"Labor is the time frame in which a mother experiences morning sickness",
+"Labor is the process where the mother's body prepares for conception",
+"Labor is the period of gestation",
+"Labor occurs when the fetus, placenta, and other membranes, are separated from and expelled from the mother's body",
+"Labor is the term for the baby's movements felt by the mother during the second trimester",
+"Labor is the process of the fetus growing and maturing in the womb over several weeks",
+"Labor is the act of conceiving a child"
+],
+"a": "G"
+},
+{
+"id": 3145,
+"field": "biology",
+"q": "A biologist deals with things on a microscopic level. To A biologist deals with things on a microscopic level. To describe cellular dimensions and the amount of materials present at the cellular level, units of an appropriately small size are needed. What are these units of measurements?",
+"choices": [
+"The units of measurements used are picometers, decimeters, and centiliters.",
+"The units of measurements used are liters, milliliters and cubic centimeters.",
+"The units of measurements used at cellular level are micron, \\AAngstrom, milligrams, micrograms, nanograms and dalton.",
+"The units of measurements used are femtoliters, microliters, and decaliters.",
+"The units of measurements used are pounds, ounces and grams.",
+"The units of measurements used are feet, inches, and yards.",
+"The units of measurements used are hectograms, decagrams, and carats.",
+"The units of measurements used are kilometers, meters and centimeters.",
+"The units of measurements used are gigapascals, megapascals, and kilopascals.",
+"The units of measurements used are moles, molecules, and particles."
+],
+"a": "C"
+},
+{
+"id": 498,
+"field": "business",
+"q": "AIDA stands for awareness, ________, desire and _________.",
+"choices": [
+"Intensity; appeal.",
+"Interest; achievement.",
+"Interest; appeal.",
+"Involvement; appeal.",
+"Involvement; action.",
+"Intensity; action.",
+"Importance; action.",
+"Inclusion; action.",
+"Involvement; adjustment.",
+"Interest; action."
+],
+"a": "J"
+},
+{
+"id": 3998,
+"field": "chemistry",
+"q": "Calculate the number of photons in a $2.00 \\mathrm{~mJ}$ light pulse at (a) $1.06 \\mu \\mathrm{m}$\n",
+"choices": [
+"1.80 $10^{16}$ photons",
+"1.07 $10^{16}$ photons",
+"1.20 $10^{16}$ photons",
+"2.50 $10^{16}$ photons",
+"1.50 $10^{16}$ photons",
+"0.95 $10^{16}$ photons",
+"0.89 $10^{16}$ photons",
+"2.15 $10^{16}$ photons",
+"3.00 $10^{16}$ photons",
+"0.75 $10^{16}$ photons"
+],
+"a": "B"
+},
+{
+"id": 10484,
+"field": "computer science",
+"q": "Which of the following considerations applies (apply) to choosing the page size in a paging system?\nI. An advantage of larger pages is that they lead to smaller page tables.\nII. An advantage of smaller pages is that they lead to less waste due to internal fragmentation.\nIII. Normally, the dominant factor in disk access time is not dependent on page length, so longer pages can be used advantageously.",
+"choices": [
+"III only",
+"II only",
+"Only II and I apply, not III",
+"I only",
+"I and III only",
+"I and II only",
+"I, II, and III",
+"Only III and I apply, not II",
+"II and III only",
+"None of the above considerations apply"
+],
+"a": "G"
+},
+{
+"id": 7404,
+"field": "economics",
+"q": "GNP attempts to measure the annual production of the econ-omy. Non-productive transactions should not be included in its computation. What are 'non-productive transactions'?",
+"choices": [
+"Transactions exclusively involving agricultural products",
+"Exports and imports of goods and services",
+"Consumer spending on durable goods",
+"Government spending on infrastructure projects",
+"Investments in education and healthcare",
+"public and private transfer payments",
+"Sales of new manufactured goods and services",
+"transactions involving current production",
+"wage payments and stock market transactions",
+"purely financial transactions and second-hand sales"
+],
+"a": "J"
+},
+{
+"id": 11745,
+"field": "engineering",
+"q": "Using the following heat of solution data for ethanol, calculatethe heat of dilution from the more concentrated to themore diluted solution, per mole of ethanol. Data@ 77°F \\DeltaH = - 4.45 Btu/molefor X(C)2(H)5(OH)= 1 / 6 \\DeltaH = - 6.66 Btu/molefor X(C)2(H)5(OH)= 1 / 10",
+"choices": [
+"-1.11 Btu/mole",
+"4.45 Btu/mole",
+"1.23 Btu/mole",
+"0.00 Btu/mole",
+"- 2.21 Btu/mole",
+"2.21 Btu/mole",
+"-3.33 Btu/mole",
+"-5.55 Btu/mole",
+"- 4.45 Btu/mole",
+"- 6.66 Btu/mole"
+],
+"a": "E"
+},
+{
+"id": 6808,
+"field": "health",
+"q": "Which of the following is the main nitrogenous compound in urine?\n",
+"choices": [
+"Uric acid",
+"Nitrous Oxide",
+"Nitric Acid",
+"Nitrites",
+"Nitrogen",
+"Urethane",
+"Amino Acids",
+"Urea",
+"Creatinine",
+"Ammonia"
+],
+"a": "H"
+},
+{
+"id": 4924,
+"field": "history",
+"q": "This question refers to the following information.\nO ye who believe! Strong drink and games of chance and idols… are only an infamy of Satan's handiwork. Leave it aside in order that ye may succeed.\nthe Qur'an, Sura 5: 89\nWhen once you hear the roses are in bloom,\nThen is the time, my love, to pour the wine.\nthe Rubáiyát of Omar Khayyám\nThe tone of the first verse best reflects which of the following modes of religious discourse?",
+"choices": [
+"A call for personal sacrifice in the name of faith",
+"A sermon about respecting political authority",
+"An invitation to question traditional religious beliefs",
+"An ecumenical call for religious tolerance",
+"A cautionary tale about the dangers of hedonism",
+"A mystical appeal to the divine in nature",
+"An endorsement of joyful celebration",
+"A philosophical discourse on the nature of sin and redemption",
+"A puritanical injunction to adhere to a strict code of conduct",
+"A spirited attempt to convert non-believers"
+],
+"a": "I"
+},
+{
+"id": 1481,
+"field": "law",
+"q": "A chef owned a summer cottage on the lake. In order to facilitate the access to the cottage, the chef entered into an agreement with a neighbor, an adjoining land owner, whereby the neighbor, in writing, granted the chef a right-of-way over a strip of land 30 feet in width and a quarter of a mile in length along the eastern margin of the neighbor's property. Without notifying the neighbor, the chef proceeded to improve the roadbed by having the road asphalted in order to make it more accessible for motor vehicle traffic. Several years later, the neighbor started a sand business, which required him to do heavy hauling that subsequently destroyed the asphalted surface on the road. Ten years after the neighbor started his sand business, the chef sold his lakefront property to his assistant. Shortly after the assistant took possession of the cottage and property, the neighbor erected wooden barriers across the roadway, thus obstructing the access to the assistant's property. The assistant's strongest argument in an action against the neighbor for removal of the barriers, which are obstructing his access to the property, would be that",
+"choices": [
+"the neighbor's sand business constitutes a misuse of the easement.",
+"the chef's improvements to the roadbed grant him additional rights to the easement.",
+"the chef and the assistant, being in privity of estate, could \"tack on\" their successive use periods.",
+"an easement appurtenant is alienable in that any conveyance transferring possession of the dominant tenement also passes the easement privilege.",
+"the assistant, as a bonafide purchaser, is protected from the neighbor's obstruction, even though the easement was unrecorded.",
+"because the easement was created by implication, the chef's prior and continuous use gave rise to a prescriptive easement.",
+"the assistant has a legal right to improve the easement for his own use.",
+"the assistant is entitled to compensation for the damage caused by the neighbor's sand business.",
+"the assistant can claim ownership of the easement due to his long-term use of the property."
+],
+"a": "D"
+},
+{
+"id": 8100,
+"field": "math",
+"q": "5.6-13. The tensile strength $X$ of paper, in pounds per square inch, has $\\mu=30$ and $\\sigma=3$. A random sample of size $n=100$ is taken from the distribution of tensile strengths. Compute the probability that the sample mean $\\bar{X}$ is greater than 29.5 pounds per square inch.",
+"choices": [
+"$0.9522$",
+"$0.6345$",
+"$0.8421$",
+"$0.9147$",
+"$0.8654$",
+"$0.9934$",
+"$0.8085$",
+"$0.9772$",
+"$0.7251$",
+"$0.8913$"
+],
+"a": "A"
+},
+{
+"id": 5098,
+"field": "other",
+"q": "Who was on the $500 bill?",
+"choices": [
+"Calvin Coolidge",
+"Abraham Lincoln",
+"George Washington",
+"Benjamin Franklin",
+"Andrew Jackson",
+"William McKinley",
+"Thomas Jefferson",
+"John Adams",
+"Ulysses S. Grant",
+"Aaron Burr"
+],
+"a": "F"
+},
+{
+"id": 10815,
+"field": "philosophy",
+"q": "Use indirect truth tables to determine whether the following argument is valid. If the argument is invalid, choose an option which presents a counterexample. (There may be other counterexamples as well.)\nE ⊃ F\nG ⊃ ~F / ~G ∨ ~E",
+"choices": [
+"Invalid. Counterexample when E, F, and G are true",
+"Invalid. Counterexample when E is true, G is true, and F is true",
+"Invalid. Counterexample when E and G are true and F is false",
+"Invalid. Counterexample when E, F are true and G is false",
+"Valid",
+"Invalid. Counterexample when E is false, G is true, and F is true",
+"Invalid. Counterexample when F and G are true and E is false",
+"Invalid. Counterexample when E, F, and G are all false",
+"Invalid. Counterexample when E is false, G is false, and F is true",
+"Invalid. Counterexample when E is true, G is false, and F is true"
+],
+"a": "E"
+},
+{
+"id": 10243,
+"field": "physics",
+"q": "Estimate the radius of the nucleus of mercury. The radius R varies with atomic weight A according to R =1.2 × 10^-13 A^1/3 cm.",
+"choices": [
+"10 × 10^-13 cm",
+"12 × 10^-13 cm",
+"5 × 10^-13 cm",
+"6 × 10^-13 cm",
+"9 × 10^-13 cm",
+"8 × 10^-13 cm",
+"4 × 10^-13 cm",
+"3 × 10^-13 cm",
+"11 × 10^-13 cm",
+"7 × 10^-13 cm"
+],
+"a": "J"
+},
+{
+"id": 2003,
+"field": "psychology",
+"q": "You have been treating a teenage male you suspect may have some neurologic difficulties. You inform his parents about your concerns and suggest they send him to a neurologist for an evaluation. Sometime later, the neurologist contacts you and requests your progress notes. You should ___________.",
+"choices": [
+"Ask your client's parents to send the records",
+"Ask the neurologist to sign a confidentiality agreement before sending the records",
+"Inform the neurologist that you would need a release of information signed by your client’s parents",
+"Request that the neurologist obtain the records from the hospital",
+"Send the records only if the parents give verbal consent",
+"Refuse to send the records, citing patient confidentiality",
+"Ask your client whether he wishes to have the records released to the neurologist",
+"Tell the neurologist the parents need to request the records",
+"Send a summary of your notes, but withhold the full records",
+"Send the records as requested"
+],
+"a": "C"
+},
+{
+"id": 3400,
+"field": "biology",
+"q": "What experimental evidence indicates that genes control the aminoacid sequences in proteins?",
+"choices": [
+"The amino acid sequence in a protein is not related to genetics.",
+"Direct observation of genes attaching amino acids to growing protein chains in live cells.",
+"Genes have no control over aminoacid sequences in proteins.",
+"Studies have shown that the removal of certain genes does not affect the amino acid sequence in proteins.",
+"Ingram's discovery was proof that a mutation in a gene resulted in an abnormal amino acid sequence in a protein.",
+"The presence of identical amino acid sequences in proteins from unrelated species.",
+"Aminoacid sequences in proteins are determined by environmental factors.",
+"The synthesis of amino acids in laboratory conditions without any genetic material involved.",
+"Ribosome malfunction has been shown to produce identical amino acid sequences in different proteins.",
+"The uniformity of amino acid sequences in proteins across all living organisms suggests genetic control."
+],
+"a": "E"
+},
+{
+"id": 351,
+"field": "business",
+"q": "Salesmen for the Yearly Almanac Co. receive a 10% commission on all sales above $2,500, and a salary of$300 per month. What would a salesman's income be if his total sales in one month were $5,070.20?",
+"choices": [
+"$507.20",
+"$507.02",
+"$657.02",
+"$457.02",
+"$857.02",
+"$670.20",
+"$700.00",
+"$557.02",
+"$750.20",
+"$600.70"
+],
+"a": "H"
+},
+{
+"id": 3568,
+"field": "chemistry",
+"q": "A chemist has a piece of foil that is approximately 5 × 10^4 atoms thick. If an alpha particle must come within 10^-12 cm of a nucleus for deflection to occur, what is the probability that an alpha particle will be deflected, assuming the nuclei are not directly behind one another? Assume that the area of one atom is 4 × 10^-16 cm^2.",
+"choices": [
+"1 in 7500",
+"1 in 3000",
+"1 in 10,000",
+"1 in 1000",
+"1 in 5000",
+"1 in 1250",
+"1 in 1500",
+"1 in 2000",
+"1 in 2500",
+"1 in 6000"
+],
+"a": "I"
+},
+{
+"id": 10686,
+"field": "computer science",
+"q": "Which of the following instruction-set features is NOT generally considered an obstacle to aggressive pipelining of an integer unit?",
+"choices": [
+"Condition codes set by every instruction",
+"Variable-length encoding of instructions",
+"Instructions requiring widely varying numbers of cycles to execute",
+"Several different classes (sets) of registers"
+],
+"a": "D"
+},
+{
+"id": 6846,
+"field": "economics",
+"q": "Which of the following statements are true concerning the autocorrelation function (acf) and partial autocorrelation function (pacf)?\n\ni) The acf and pacf will always be identical at lag one whatever the model\n\nii) The pacf for an MA(q) model will in general be non-zero beyond lag q\n\niii) The pacf for an AR(p) model will be zero beyond lag p\n\niv) The acf and pacf will be the same at lag two for an MA(1) model",
+"choices": [
+"(i), (ii), and (iii) only",
+"(i) and (ii) only",
+"(ii), (iii), and (iv) only",
+"(ii) and (iii) only",
+"(iii) and (iv) only",
+"(i), (iii), and (iv) only",
+"(i), (ii), (iii), and (iv)",
+"(ii) and (iv) only",
+"(i) and (iv) only",
+"(i) and (iii) only"
+],
+"a": "A"
+},
+{
+"id": 11522,
+"field": "engineering",
+"q": "A 15-hp, 220-volt, 1800-r/min shunt motor has an efficiency of87 per cent at full load. The resistance of the field is 440 ohms.Calculate the (a) Full-load armature current. (b) Torque of the machine.",
+"choices": [
+"54 amps, 38 lb. ft",
+"56 amps, 46 lb. ft",
+"61 amps, 47 lb. ft",
+"58 amps, 44 lb. ft",
+"59 amps, 42 lb. ft",
+"57.96 amps, 43.77 lb. ft",
+"55 amps, 40 lb. ft",
+"53.5 amps, 41.5 lb. ft",
+"60 amps, 45 lb. ft",
+"52 amps, 39 lb. ft"
+],
+"a": "F"
+},
+{
+"id": 6824,
+"field": "health",
+"q": "How many calories should a woman eat each day during pregnancy?\n",
+"choices": [
+"No change in the first two trimesters, then an additional 500 kCal in the third trimester",
+"No change from pre-pregnant levels",
+"A decrease of 200 kCal throughout pregnancy",
+"An additional 300 kCal in the second and third trimesters only",
+"Less than 200 kCal",
+"An additional 200 kCal in the second trimester only",
+"An additional 200 kCal throughout pregnancy",
+"An additional 200 kCal in the third trimester only",
+"An additional 500 kCal throughout pregnancy",
+"An additional 200 kCal in the first trimester only"
+],
+"a": "H"
+},
+{
+"id": 4899,
+"field": "history",
+"q": "This question refers to the following information.\nIn fact, the peculiar aggravation of the Cawnpore massacres was this, that the deed was done by a subject race — by black men who dared to shed the blood of their masters, and that of poor helpless ladies and children. Here we had not only a servile war, but we had a war of religion, a war of race, and a war of revenge, of hope, of national promptings to shake off the yoke of a stranger, and to re-establish the full power of native chiefs, and the full sway of native religions. Whatever the causes of the mutiny and the revolt, it is clear enough that one of the modes by which the leaders, as if by common instinct, determined to effect their end was, the destruction of every white man, woman or child who fell into their hands.\nBritish journalist William Howard Russell, My Indian Mutlny Diary, 1860\nViolence, it must be emphasized, was an essential component of the British presence in India. A dominant power is always uneasy with violence directed against it. The right to violence is, therefore, everywhere a privilege that authority enjoys and refuses to share with those under it: power always insists on violence as its exclusive monopoly. British rule in India, as an autocracy, had meticulously constructed a monopoly of violence. The revolt of 1857 shattered that monopoly by matching an official, alien violence by an indigenous violence of the colonized. The bodies of the British had acquired certain dignities in India that were predestined by birth and by the colour of their skin. This was the condition of their domination, of their superiority: rulers and ruled were arranged hierarchically as superior and inferior races, as civilized and uncivilized. And this superiority manifested itself by denying to the Indians a \"humanness\"; by treating them and conceiving of them as animals.\nRudrangshu Mukherjee, \"The Kanpur [Cawnpore] Massacres in India in the Revolt of 1857,\" 1990\nFrom the perspective of the first passage, the death of British citizens at Cawnpore",
+"choices": [
+"seems to mark a betrayal of a \"higher\" race by a \"lesser\" race.",
+"should be seen as a regrettable but avoidable mistake.",
+"can be said to have been brought on by the British themselves.",
+"was seen by those who killed them as a religious duty."
+],
+"a": "A"
+},
+{
+"id": 1468,
+"field": "law",
+"q": "A wife is the beneficiary of a policy issued by an insurance company, insuring the life of her husband, now deceased. The policy contained a clause providing that double indemnity is payable in the event that death of the insured \"results directly, and independently of all other causes, from bodily injury effected solely through external violent and unexpected means. \"The husband was found dead in the chicken shed of his farm. His death resulted from wounds caused by a shotgun blast. The wife filed the necessary papers with the insurance company concerning proof of her husband's death. The insurance company admitted liability for the face amount of the policy but rejected the wife's claim for double indemnity. The wife then instituted suit against the insurance company demanding judgment according to the double indemnity provisions of the husband's insurance policy. At trial, the wife was called to testify about the events on the day of her husband's death. The wife said that she was in the kitchen when she heard a gunshot in the shed. As she rushed out of the house, she saw their neighbor running from the shed. The neighbor is present in court. As a witness, the wife was",
+"choices": [
+"competent, because she can provide a first-hand account of the incident.",
+"incompetent, because she was not an eyewitness to the actual event.",
+"incompetent, because her testimony is based on her perception of events.",
+"competent, because she was present on the scene after the event occurred.",
+"competent, because she had personal knowledge of the matter.",
+"competent, because the neighbor is available to testify.",
+"incompetent, because her testimony could potentially be biased.",
+"incompetent, because she was testifying to facts occurring after her husband's death.",
+"competent, because she can corroborate her account with the neighbor's testimony.",
+"incompetent, because she had a personal interest in the outcome of the lawsuit."
+],
+"a": "E"
+},
+{
+"id": 8981,
+"field": "math",
+"q": "Which of the following statements about the correlation coefficient is true?",
+"choices": [
+"A correlation of 1 indicates a perfect cause-and-effect relationship between the variables.",
+"A correlation of -1 indicates a perfect cause-and-effect relationship between the variables.",
+"The correlation coefficient is always less than 0.",
+"Correlation applies equally well to quantitative and categorical data.",
+"The correlation coefficient and the slope of the regression line are always equal.",
+"The correlation coefficient and the slope of the regression line may have opposite signs.",
+"Correlations of +0.87 and -0.87 indicate the same degree of clustering around the regression line.",
+"A correlation of 0 indicates a strong positive relationship between the variables."
+],
+"a": "G"
+},
+{
+"id": 5063,
+"field": "other",
+"q": "You seek the counsel of one of your peers who designed and implemented a communication program that resulted in the successful permitting of an automotive recycling center, despite strong opposition from community organizations. You have to design a program to win approval for a similar project proposed by your company. Your peer gives you a brief piece of advice that succinctly describes the foundation of his successful program. What is most likely your peer's advice for a successful communication program?",
+"choices": [
+"Kill them with kindness",
+"Ignore their concerns",
+"Expose them to ridicule",
+"Bribe them into agreement",
+"Use aggressive tactics",
+"Solve their problems",
+"Manipulate their emotions",
+"Overwhelm them with facts",
+"Overpower them with authority",
+"Intimidate them with legal jargon"
+],
+"a": "F"
+},
+{
+"id": 10893,
+"field": "philosophy",
+"q": "According to Stevenson, moral disagreements involve:",
+"choices": [
+"disagreement in principles.",
+"disagreement in understanding.",
+"disagreement in experience.",
+"disagreement in practice.",
+"disagreement in interest.",
+"disagreement in theory.",
+"disagreement in attitude.",
+"disagreement in perception.",
+"disagreement in belief.",
+"disagreement in values."
+],
+"a": "E"
+},
+{
+"id": 9529,
+"field": "physics",
+"q": "A 100-kg man jumps into a swimming pool from a height of 5 m. It takes 0.4 sec for the water to reduce his veloci-ty to zero. What average force did the water exert on the man?",
+"choices": [
+"- 2000 N",
+"1200 N",
+"2000 N",
+"- 2500 N",
+"- 3480 N",
+"- 1500 N",
+"1000 N",
+"500 N",
+"980 N",
+"3000 N"
+],
+"a": "E"
+},
+{
+"id": 2073,
+"field": "psychology",
+"q": "\"A 14-year old boy is arrested for the third time for shoplifting. His mother seems unconcerned and says \"\"he's just going through a phase.\"\" His father decides to go fishing on the day of the boy's court hearing, and his sister says she can't attend his court hearing because she has too much homework. From the perspective of structural family therapy, this family is best described as:\"",
+"choices": [
+"closed.",
+"codependent.",
+"disengaged.",
+"supportive.",
+"triangulated.",
+"skewed.",
+"\"emotionally \"\"cut-off.\"\"\"",
+"enmeshed.",
+"over-involved.",
+"conflict-avoidant."
+],
+"a": "C"
+},
+{
+"id": 3199,
+"field": "biology",
+"q": "Which of the following is a biotic factor that could affect the growth rate of a population?",
+"choices": [
+"Flash flood",
+"Tsunami",
+"Sudden reduction in the animal food resource",
+"Destruction of the ozone layer",
+"Drought",
+"Increase in the plant food resource",
+"Earthquake",
+"Solar radiation",
+"Volcanic eruption",
+"Glacier melting"
+],
+"a": "D"
+},
+{
+"id": 632,
+"field": "business",
+"q": "What does situational theory of leadership emphasise?",
+"choices": [
+"Individual skills",
+"Cultural influences",
+"Economic conditions",
+"Political situation",
+"Personality traits",
+"Organizational structure",
+"Social trends",
+"Events"
+],
+"a": "H"
+},
+{
+"id": 3876,
+"field": "chemistry",
+"q": "The single DNA molecule in an E. coli chromosome (MW = 2.80 × 10^9) contains about 4.5 million mononucleotide units which are spaced about 3.4 \\AA apart. Calculate the total length of this DNA molecule and compare it with the length of the E. coli cell.",
+"choices": [
+"720 times as long as the cell",
+"850 times as long as the cell",
+"700 times as long as the cell",
+"500 times as long as the cell",
+"900 times as long as the cell",
+"765 times as long as the cell",
+"600 times as long as the cell",
+"800 times as long as the cell",
+"550 times as long as the cell",
+"665 times as long as the cell"
+],
+"a": "F"
+},
+{
+"id": 10668,
+"field": "computer science",
+"q": "Statement 1| When learning an HMM for a fixed set of observations, assume we do not know the true number of hidden states (which is often the case), we can always increase the training data likelihood by permitting more hidden states. Statement 2| Collaborative filtering is often a useful model for modeling users' movie preference.",
+"choices": [
+"True, True",
+"True, False",
+"False, False",
+"False, True"
+],
+"a": "A"
+},
+{
+"id": 7321,
+"field": "economics",
+"q": "\"Economic theory is applicable only to a capitalist society.\" Evaluate.",
+"choices": [
+"Economic theory is applicable to any system of competition",
+"Economic theory cannot be applied to socialist societies",
+"Economic theory is irrelevant to communist systems",
+"Economic theory is only applicable to capitalist systems"
+],
+"a": "A"
+},
+{
+"id": 11803,
+"field": "engineering",
+"q": "The error due to thermal noise in a communication sys-tem is represented by a pulse train of amplitude\\Deltam_S. Let P(t) = [(I\\Deltam_s) / (\\tau)] be the pulse slope,t\\varepsilon[0, \\tau] where \\tau = (1 / 2f_m), calculate the power spectral density of the thermal noise,G_th(f) and the output noise power due to thermal noise error, N_th. Assuming that the duration of each error pulse is when the transmitted signal is (1 / 2f_m) sampled at theNyquistrate. Given:(\\Deltam_s)^2 = [(2^2N-1) / (3n)] S^2 and T = (T_s /NP_e) is the Threshold equation \\cong [{1} / {(16)2^2N}].",
+"choices": [
+"0.656 [{2^(2N+1)S^2P_eI^2} / {2 T_s}]",
+"0.756 [{2^(2N+1)S^2P_eI^2} / {3 T_s}]",
+"0.656 [{2^(2N)S^2P_eI^2} / {2 T_s}]",
+"0.856 [{2^(2N)S^2P_eI^2} / {2 T_s}]",
+"0.856 [{2^(2N-1)S^2P_eI^2} / {3 T_s}]",
+"0.856 [{2^(2N)S^2P_eI^2} / {3 T_s}]",
+"0.756 [{2^(2N)S^2P_eI^2} / {3 T_s}]",
+"0.756 [{2^(2N)S^2P_eI^2} / {2 T_s}]",
+"0.656 [{2^(2N)S^2P_eI^2} / {3 T_s}]",
+"0.656 [{2^(2N-1)S^2P_eI^2} / {3 T_s}]"
+],
+"a": "G"
+},
+{
+"id": 6817,
+"field": "health",
+"q": "Inviduals suffering from inhalant allergies may also react to cross- reacting food allergens. A person suffering from a natural latex allergy might not react to one of the following allergens\n",
+"choices": [
+"peanuts",
+"figs",
+"tomato",
+"avocado",
+"peach",
+"kiwi",
+"strawberries",
+"mango",
+"chestnuts",
+"banana"
+],
+"a": "B"
+},
+{
+"id": 4971,
+"field": "history",
+"q": "The Aztec Empire was based on the systematic expansion of:",
+"choices": [
+"a vast network of roads and trade routes.",
+"the expansion and control of waterways for transportation and irrigation.",
+"the cultivation and trade of cacao and maize.",
+"religious beliefs that required extensive and escalating human sacrifice.",
+"tribute in the form of gold, jade, feathers, cloth, and jewels.",
+"the establishment of colonies in unexplored territories.",
+"ceramic production, a distinctive architectural style, and artistic expression.",
+"farming techniques such as terracing and irrigation.",
+"a strict caste system that promoted social stratification.",
+"oppressive social and religious control based on military conquest."
+],
+"a": "E"
+},
+{
+"id": 1085,
+"field": "law",
+"q": "A husband and wife were shopping at a local department store when the wife saw a dress that she especially liked. The wife, who weighed more than 300 pounds, was unable to find a size large enough to fit her. She then saw a store clerk and asked if the store carried the dress in her size. The clerk looked at the wife and said, \"You look like a hippopotamus, and I'm sorry, but we don't carry this dress in the hippo size. \" Another customer in the store overheard the comment and began to laugh. The wife became very upset and hurried out of the store. If the wife asserts a tort action against the department store based upon the clerk's actions, the wife will",
+"choices": [
+"win, because the store does not carry clothes in her size.",
+"win, because the clerk's conduct was extreme and outrageous.",
+"win, because the clerk's actions caused her emotional distress.",
+"lose, because the wife did not suffer any physical harm.",
+"lose, because the clerk was merely statingan opinion.",
+"win, because the comment was intended to ridicule and humiliate her.",
+"win, because the statement was overheard byanother customer.",
+"lose, because the comment was not intended to cause harm.",
+"lose, because the wife only suffered hurt feelings.",
+"lose, because the comment was made in a public place."
+],
+"a": "I"
+},
+{
+"id": 8372,
+"field": "math",
+"q": "The map x -> axa^2 of a group G into itself is a homomorphism if and only if",
+"choices": [
+"a^2 = e",
+"a^2 = a",
+"G = {e}",
+"G is abelian",
+"a^3 = a",
+"a = e",
+"G is cyclic",
+"a^3 = e",
+"a^4 = e",
+"G is non-abelian"
+],
+"a": "H"
+},
+{
+"id": 5080,
+"field": "other",
+"q": "The case of the former Soviet Union supports Kerr et al.'s (1960) claim that:",
+"choices": [
+"advanced industrial technology strengthens the power of totalitarian regimes",
+"communist societies are more likely to disperse power between various economic classes",
+"democratic governments hinder the development of advanced industrial technology",
+"advanced industrial technology has no impact on the structure of totalitarian regimes",
+"totalitarian regimes discourage the development of a ruling elite",
+"communist societies are more likely to adopt advanced industrial technology",
+"totalitarian regimes are more likely to maintain power with the help of advanced industrial technology",
+"democratic governments serve the interests of a ruling elite",
+"totalitarian regimes are incompatible with the requirements of advanced industrial technology",
+"communist societies disperse power between various political parties"
+],
+"a": "I"
+},
+{
+"id": 10793,
+"field": "philosophy",
+"q": " According to Kant, an imperative that represents an action as a necessary means to something that is willed is what kind of imperative?",
+"choices": [
+"categorical",
+"autonomous",
+"consequential",
+"hypothetical",
+"practical",
+"noumenal",
+"moral",
+"universalizable",
+"conditional",
+"theoretical"
+],
+"a": "D"
+},
+{
+"id": 9659,
+"field": "physics",
+"q": "A difference of 8 mm prevails between the positions of an image when the object is at infinity and when it is 0.2 m from the object-side of a convex lens. What is the focal length of the lens?",
+"choices": [
+"40 mm",
+"50 mm",
+"34.8 mm",
+"45 mm",
+"42.7 mm",
+"32 mm",
+"28.5 mm",
+"24 mm",
+"30.5 mm",
+"36.2 mm"
+],
+"a": "J"
+},
+{
+"id": 2164,
+"field": "psychology",
+"q": "Kohler's studies with apes are seen as demonstrating",
+"choices": [
+"that apes are able to use objects from their natural environment as tools.",
+"that apes can learn through operant conditioning.",
+"that learning can occur via insight.",
+"the apes' ability to communicate.",
+"latent learning in primates.",
+"the apes' ability to recognize themselves in a mirror.",
+"that apes are capable of abstract thinking.",
+"the apes' ability to mimic human behavior.",
+"the apes' ability to solve complex mathematical problems.",
+"that apes have a basic understanding of human languages."
+],
+"a": "C"
+},
+{
+"id": 3019,
+"field": "biology",
+"q": "How do the algae differ from the fungi in their method of obtaining food?",
+"choices": [
+"Algae use phagocytosis to ingest food particles, while fungi use mycorrhizal associations to obtain nutrients",
+"Both algae and fungi are heterotrophs",
+"Algae obtain food through chemosynthesis, while fungi obtain food through absorption",
+"Both algae and fungi obtain food through ingestion of other organisms",
+"Algae consume food by absorption, while fungi synthesize their own food through photosynthesis",
+"Both algae and fungi are autotrophs",
+"Algae are autotrophs and fungi are heterotrophs",
+"Fungi are parasites and algae are saprophytes",
+"Algae are decomposers and fungi are photosynthetic",
+"Algae are heterotrophs and fungi are autotrophs"
+],
+"a": "G"
+},
+{
+"id": 216,
+"field": "business",
+"q": "Parks Wholesalers are offering a chain discount of 25-10-5% on sofas. What is an equivalent single discount for this series?",
+"choices": [
+"36.5%",
+"30%",
+"50%",
+"34%",
+"32.5%",
+"25%",
+"40%",
+"37.5%",
+"38%",
+"35.875%"
+],
+"a": "J"
+},
+{
+"id": 3807,
+"field": "chemistry",
+"q": "Nitrogen's electronegativity value is between those of phosphorus and oxygen. Which of the following correctly describes the relationship between the three values?",
+"choices": [
+"The value for nitrogen is less than that of phosphorus because nitrogen has a smaller atomic mass, but greater than that of oxygen because nitrogen has a larger atomic number.",
+"The value for nitrogen is greater than that of phosphorus because nitrogen is smaller, but less than that of oxygen because nitrogen has a smaller effective nuclear charge.",
+"The value for nitrogen is greater than that of phosphorus because nitrogen has a greater atomic number, but less than that of oxygen because nitrogen has fewer valence electrons.",
+"The value for nitrogen is less than that of phosphorus because nitrogen is larger, but greater than that of oxygen because nitrogen has a greater effective nuclear charge.",
+"The value for nitrogen is greater than that of phosphorus because nitrogen has less electrons, but less than that of oxygen because nitrogen is smaller.",
+"The value for nitrogen is less than that of phosphorus because nitrogen has a smaller atomic radius, but greater than that of oxygen because nitrogen has a greater atomic number.",
+"The value for nitrogen is greater than that of phosphorus because nitrogen has more valence electrons, but less than that of oxygen because nitrogen is larger.",
+"The value for nitrogen is less than that of phosphorus because nitrogen has fewer protons but greater than that of oxygen because nitrogen has less valence electrons.",
+"The value for nitrogen is less than that of phosphorus because nitrogen has fewer neutrons, but greater than that of oxygen because nitrogen has more protons.",
+"The value for nitrogen is greater than that of phosphorus because nitrogen has a smaller atomic mass, but less than that of oxygen because nitrogen has fewer protons."
+],
+"a": "B"
+},
+{
+"id": 10364,
+"field": "computer science",
+"q": "If N is the number of instances in the training dataset, nearest neighbors has a classification run time of",
+"choices": [
+"O( N!)",
+"O( N log N )",
+"O( N^2 )",
+"O( N )",
+"O(1)",
+"O( log(log N) )",
+"O( N^3 )",
+"O( sqrt(N) )",
+"O(log N )",
+"O( 2^N )"
+],
+"a": "D"
+},
+{
+"id": 7307,
+"field": "economics",
+"q": "Which of the following is true in the long run in perfect competition?",
+"choices": [
+"P = MR = MC = ATC",
+"P = MR = MC > ATC",
+"P > MR = MC = ATC",
+"P = MR > MC = ATC"
+],
+"a": "A"
+},
+{
+"id": 11761,
+"field": "engineering",
+"q": "A 10-kVA, 2400-240-V, single-phase transformer has the followingresistances and leakagereactances. Find the primaryvoltage required to produce 240 V at the secondary terminalsat full load, when the load power factor is (a) 0.8 power factor lagging (b) 0.8 power factor, leading. r_1 = 3.00\\Omegar_2 = 0.0300\\Omega x_1= 15.00\\Omegax_2 = 0.150\\Omega.",
+"choices": [
+"2500.0 V and 2400.0 V",
+"2458.2 V and 2367.4 V",
+"2475.9 V and 2380.2 V",
+"2531.7 V and 2310.9 V",
+"2485.7 V and 2352.6 V",
+"2550.5 V and 2300.8 V",
+"2510.3 V and 2365.4 V",
+"2520.8 V and 2321.5 V",
+"2496.5 V and 2347.8 V",
+"2562.3 V and 2295.0 V"
+],
+"a": "I"
+},
+{
+"id": 6047,
+"field": "health",
+"q": "A 65-year-old woman presents with progressive muscle weakness that worsens throughout the day. She reports difficulty climbing stairs, brushing her hair, and speaking for extended periods. Symptoms improve with rest. She has recently experienced double vision and drooping eyelids, especially in the evening. Physical examination shows fatigable weakness of proximal muscles and ptosis. She has no sensory deficits. CT scan of the chest reveals a mass in the anterior mediastinum. Which of the following is the most likely anatomical site of the underlying pathology?",
+"choices": [
+"Presynaptic neuromuscular junction",
+"Postsynaptic neuromuscular junction",
+"Motor cortex",
+"Peripheral nerves",
+"Muscle fibers",
+"Spinal cord",
+"Basal ganglia"
+],
+"a": "B"
+},
+{
+"id": 4719,
+"field": "history",
+"q": "This question refers to the following information.\n\"Whereas it is expedient that new provisions and regulations should be established for improving the revenue of this kingdom, and for extending and securing the navigation and commerce between Great Britain and your Majesty's dominions in America, which, by the peace, have been so happily enlarged: and whereas it is just and necessary, that a revenue be raised, in your Majesty's said dominions in America, for defraying the expenses of defending, protecting, and securing the same; we, your Majesty's most dutiful and loyal subjects, the commons of Great Britain, in parliament assembled, being desirous to make some provision, in this present session of parliament, towards raising the said revenue in America, have resolved to give and grant unto your Majesty the several rates and duties herein after-mentioned….\"\nThe Sugar Act of 1764\nThe goals presented in the excerpt have the most in common with which of the following?",
+"choices": [
+"Decreasing federal income tax rates in the 1980",
+"The economic stimulus package during the 2008 financial crisis",
+"The protective tariffs established during the Industrial Revolution",
+"The implementation of the Gold Standard in the 19th century",
+"The deregulation policies of the 1980s",
+"The establishment of the Federal Reserve in 1913",
+"Free trade policies of the 1970s",
+"The New Deal's economic policies during the Great Depression",
+"Antitrust reforms of the Progressive Era",
+"Increasing federal income tax rates after World War I"
+],
+"a": "J"
+},
+{
+"id": 1838,
+"field": "law",
+"q": "A corporation owns a shopping mall that includes a grocery store. The union that bags fruit wants to strike in front of the store, even though it is in the mall. The mall has a Social Security Office and the real estate is owned by the state. The grocery store pays rent to the state. Any type of picketers are prevented from entering the mall to picket inside by the owners of the mall, who also pay rent to the state for the land, and there is no outside entrance of the store at the mall where the picketers could strike. If the picketers go before the court to claim violations of First and Fourteenth Amendment rights, will state action likely be found against the store and the mall owners?",
+"choices": [
+"Yes, because the mall and store are infringing on the picketers' right to protest, which is protected by the First Amendment.",
+"No, because the state's only involvement is in the ownership of the land, and it does not influence the day-to-day operations of the mall and store.",
+"Yes, because the equal protection balancing test shows that there is state action in renting the property to private actors who are discriminating.",
+"No, because the mall and store are private entities and have the right to control who can enter their property.",
+"Yes, because First Amendment violations require strict scrutiny, and here the connection between the state and the mall cloaks the mall and store with state action status.",
+"No, because a private actor can never be held liable in a constitutional rights claim that requires state action.",
+"No, under the mantle of authority test there are not enough connections between the state and the private actions of the mall and the store.",
+"Yes, because the mall and store are public spaces, and therefore they must respect the constitutional rights of all individuals.",
+"Yes, because the state owns the land and therefore has direct influence over the actions of the mall and store.",
+"No, because the state has no direct control over the operations of the mall and store, even though it owns the land."
+],
+"a": "G"
+},
+{
+"id": 8340,
+"field": "math",
+"q": "A confidence interval estimate is determined from the monthly grocery expenditures in a random sample of n families. Which of the following will result in a smaller margin of error? I. A smaller confidence level. II. A smaller sample standard deviation. III. A smaller sample size",
+"choices": [
+"I and II",
+"II and II",
+"I, II, and III",
+"II and III",
+"I and III",
+"II only",
+"I and I",
+"III only",
+"I only",
+"III and III"
+],
+"a": "A"
+},
+{
+"id": 5715,
+"field": "other",
+"q": "On May 1 of the prior year, Baker purchased equipment with a five-year useful life for a cost of $10,000. Baker adopted the MACRS depreciation system and did not utilize any special depreciation deductions. On March 1 of the current year, Baker sold the equipment. The MACRS depreciation schedule for five-year property is listed below:\nFirst year - 20.00%\nSecond year - 32.00%\nThird year - 19.20%\nWhat amount of depreciation can Baker deduct in the current year?",
+"choices": [
+"$2,400",
+"$2,560",
+"$1,920",
+"$800",
+"$2,000",
+"$3,200",
+"$1,600",
+"$3,000",
+"$533",
+"$1,000"
+],
+"a": "G"
+},
+{
+"id": 11241,
+"field": "philosophy",
+"q": " Ghosa, Apala and Lopamurda, all named in the early Vedas, are which of the following?",
+"choices": [
+"Female dancers",
+"Female poets",
+"Female goddesses",
+"Female rulers",
+"Female artisans",
+"Female physicians",
+"Female princesses",
+"Female saints",
+"Female warriors"
+],
+"a": "B"
+},
+{
+"id": 9804,
+"field": "physics",
+"q": "How much energy in electron volts must be expended to separate the atoms in the potassium iodide molecule, 39_k 127_I, if the ions are originally separated by a distance R = 3.04 × 10^\\rule{1em}{1pt}10 m? The potential energy for coulomb's law of force is, E_P = \\rule{1em}{1pt}ke^2 / d where e is the electric charge of each ion and d is the distance between the charges. K = 9 × 10^9 N \\textbullet m^2 / c^2",
+"choices": [
+"9.3 eV",
+"3.9 eV",
+"4.2 eV",
+"8.6 eV",
+"3.3 eV",
+"6.4 eV",
+"2.5 eV",
+"4.8 eV",
+"7.1 eV",
+"5.7 eV"
+],
+"a": "H"
+},
+{
+"id": 2559,
+"field": "psychology",
+"q": "How has the way psychologists view infants changed over the years?",
+"choices": [
+"Psychologists now emphasize the functions that an infant can perform considering his lack of development and learning abilities.",
+"Psychologists see infants as capable of complex reasoning and abstract thought comparable to adults.",
+"Psychologists think infants' behavior is random and not indicative of cognitive processes.",
+"Psychologists believe infants have no capacity for learning until they reach toddler age.",
+"Psychologists now understand infants to communicate at the same level as adults.",
+"Psychologists consider infants to be miniature adults with all capacities developed.",
+"Psychologists still view infants as inadequate and passive humans.",
+"Psychologists no longer study infant behavior.",
+"Psychologists view infants as being influenced only by genetics, with no impact from their environment.",
+"Psychologists now view infants as fully developed humans."
+],
+"a": "A"
+},
+{
+"id": 3010,
+"field": "biology",
+"q": "How are the variable portions of heavy chains combined to create diversity in the antibody sequences?",
+"choices": [
+"Only two DNA regions, V and D, combine in heavy chains",
+"V, D, and JH regions are combined in light chains",
+"V and JH regions are combined, while D regions are excluded from heavy chains",
+"Five separate DNA regions are combined in heavy chains, adding extra complexity",
+"D and JH regions are combined, while V regions are excluded from heavy chains",
+"Four separate DNA regions are combined in heavy chains",
+"V, DH, and J regions combine in heavy chains, introducing an incorrect region name",
+"Three separate DNA regions, V, D, and JH, must be combined in heavy chains",
+"A single DNA region undergoes rearrangement to create diversity in heavy chains",
+"V, D, JH, and CH regions are all combined in heavy chains"
+],
+"a": "H"
+},
+{
+"id": 170,
+"field": "business",
+"q": "In one year Juan earned $30,000. and Don earned $20,000 as free-lance commercial artists. Juan paid $10,000. in taxes. Don paid $6,000. They know that lb + a = T is the linear equation used in computing their tax payments, where I stands for 'income' and T, the amount of tax to be paid. What are the values of the constants a and b?",
+"choices": [
+"b = .5, a = -2",
+"b = .4, a = 2",
+"b = .6, a = - 2",
+"b = .1, a = 1",
+"b = .4, a = - 2",
+"b = .4, a = -3",
+"b = .3, a = 0",
+"b = .5, a = -1",
+"b = .2, a = - 1",
+"b = .2, a = -3"
+],
+"a": "E"
+},
+{
+"id": 4308,
+"field": "chemistry",
+"q": "Per day, an average adult may lose liquid water in the following liter amounts: as urine 1.0; as sweat, 0.6; as fecal matter, 0.1; in expired air, 0.4. How many gallons of water pass through a human being, assuming these data hold for 60 years?",
+"choices": [
+"2.10 gallons",
+"12,045 gallons",
+"5.48 × 10^4 gallons",
+"21,900 gallons",
+"4.60 × 10^4 gallons",
+"8.25 × 10^3 gallons",
+"1.089 × 10^4 gallons",
+"6.12 × 10^3 gallons",
+"9.67 × 10^4 gallons",
+"3.65 × 10^5 gallons"
+],
+"a": "G"
+},
+{
+"id": 10695,
+"field": "computer science",
+"q": "Buffer-overflow may remain as a bug in apps if __________ are not done fully.",
+"choices": [
+"boundary hacks",
+"system updates",
+"firewall settings",
+"server resets",
+"software installations",
+"buffer checks",
+"boundary checks",
+"virus scans",
+"memory checks",
+"data backups"
+],
+"a": "G"
+},
+{
+"id": 7133,
+"field": "economics",
+"q": "What is meant by the term \"monetary (or demand deposit) mul-tiplier,\" and how is it calculated?",
+"choices": [
+"The monetary multiplier is the ratio of the total amount of a country's money supply to its central bank's monetary base.",
+"The monetary multiplier is the increase in total currency in circulation resulting from a single unit of currency being deposited into the banking system.",
+"The monetary multiplier is the ratio of total demand deposits to the total reserves of the system.",
+"The monetary multiplier is the ratio of the total reserves of the system to the total number of loans granted.",
+"The monetary multiplier is the ratio of total demand deposits to the total loans of the system.",
+"The monetary multiplier is the ratio of total loans to the total reserves of the system.",
+"The monetary multiplier is the ratio of total reserves to the total demand deposits of the system.",
+"The monetary multiplier is the rate at which new money is created through the fractional reserve banking system for every dollar of central bank reserves.",
+"The monetary multiplier is the ratio of government bonds held by the public to the total reserves of the banking system.",
+"The monetary multiplier is the percentage of total deposits that banks must keep as reserves."
+],
+"a": "C"
+},
+{
+"id": 12217,
+"field": "engineering",
+"q": "The current through an inductor with inductance L = 10^-3 henry is given as i_L (t) = 0.1 sin 10^6t. Find the voltage\\nu_L(t) across this inductor.",
+"choices": [
+"1000sin10^6t",
+"100sin10^6t",
+"50cos10^6t",
+"1000cos10^6t",
+"0.1cos10^6t",
+"0.1sin10^6t",
+"100cos10^6t",
+"10sin10^6t",
+"10^-3cos10^6t",
+"10cos10^6t"
+],
+"a": "G"
+},
+{
+"id": 6102,
+"field": "health",
+"q": "A patient cuts a peripheral motor nerve in their wrist when they fall through a plate glass window. If the nerve does not regenerate, after about 6 months the muscles it normally innervates will show signs of which of the four options below?",
+"choices": [
+"spastic paralysis",
+"contracture",
+"fasciculations",
+"muscle stiffness",
+"atrophy",
+"hypertrophy",
+"muscle rigidity",
+"flaccid paralysis",
+"muscle spasms",
+"hyperreflexia"
+],
+"a": "E"
+},
+{
+"id": 4741,
+"field": "history",
+"q": "This question refers to the following information.\nOne of the rights which the freeman has always guarded with most jealous care is that of enjoying the rewards of his own industry. Realizing that the power to tax is the power to destroy and that the power to take a certain amount of property or of income is only another way of saying that for a certain proportion of his time a citizen must work for the government, the authority to impose a tax on the people has been most carefully guarded.… A government which lays taxes on the people not required by urgent necessity and sound public policy is not a protector of liberty, but an instrument of tyranny. It condemns the citizen to tyranny. One of the first signs of the breaking down of free government is a disregard by the taxing power of the right of the people to their own property.… Unless the people can enjoy that reasonable security in the possession of their property, which is guaranteed by the Constitution, against unreasonable taxation, freedom is at an end.… With us economy is imperative. It is a full test of our national character.… It is always the people who toil that pay.\n—Calvin Coolidge, \"Economy in the Interest of All,\" June 30, 1924\nWhich of the following presidents would be most likely to share Coolidge's sentiments?",
+"choices": [
+"Dwight D. Eisenhower",
+"John F. Kennedy",
+"Lyndon B. Johnson",
+"George W. Bush",
+"Ronald Reagan",
+"Bill Clinton",
+"Barack Obama",
+"Franklin D. Roosevelt",
+"Jimmy Carter",
+"Richard Nixon"
+],
+"a": "E"
+},
+{
+"id": 1062,
+"field": "law",
+"q": "In 1985, a landowner, the undisputed owner of an apartment building, leased it to a tenant for a term of seven years. Rent was to be paid in installments due on the first day of each month. One year later, in 1986, the landowner died leaving no heirs. In her will, the landowner left her entire estate to the Girl Scouts of America. The apartment building was not specifically mentioned in the will. One month after the landowner died, the tenant, having learned of the landowner's death, decided to remain on the property, but stopped paying rent. The Girl Scouts of America organization was unaware of the landowner's gift to the organization until 2009, when attorneys for the organization conducted an inventory of testamentary gifts to the Girl Scouts of America, which revealed that they had a claim to ownership of the apartment building. The statutory period for adverse possession in this jurisdiction is 20 years. In an ejection action by the Girl Scouts of America against the tenant, the organization will prevail",
+"choices": [
+"if the tenant believed that his lease with the landowner was still in effect after the latter died.",
+"because the Girl Scouts of America did not know about their ownership until 2009.",
+"because the tenant discontinued paying rent following the landowner's death.",
+"if the tenant was never formally notified about the landowner's will.",
+"if the tenant leased the apartment building to a teacher for three years while he (the tenant) was called into military service.",
+"because the statutory period for adverse possession had not yet been reached.",
+"if the tenant claimed to have bought the apartment building from the landowner before her death.",
+"because the tenant never paid taxes on the apartment building.",
+"if the tenant made significant improvements to the apartment building."
+],
+"a": "A"
+},
+{
+"id": 8345,
+"field": "math",
+"q": "A student organization at a university is interested in estimating the proportion of students in favor of showing movies biweekly instead of monthly. How many students should be sampled to get a 90 percent confidence interval with a width of at most 0.08?",
+"choices": [
+"27",
+"64",
+"423",
+"500",
+"250",
+"75",
+"200",
+"150",
+"350",
+"106"
+],
+"a": "C"
+},
+{
+"id": 5887,
+"field": "other",
+"q": "In traditional English puppet shows who is married to the character Punch?",
+"choices": [
+"Patricia",
+"Victoria",
+"Barbara",
+"Mary",
+"Sarah",
+"Debbie",
+"Elizabeth",
+"Alice",
+"Anne",
+"Judy"
+],
+"a": "J"
+},
+{
+"id": 11038,
+"field": "philosophy",
+"q": " Which of the given formulas of PL is the best symbolization of the following sentence?\nDylan likes neither math nor science.",
+"choices": [
+"M ∨ ~S",
+"~M ∨ S",
+"~M ∧ ~S",
+"M ∨ S",
+"M ∧ S",
+"~(~M ∨ S)",
+"~(M • S)",
+"~(M ∨ S)",
+"~(M ∧ ~S)",
+"~M ∨ ~S"
+],
+"a": "H"
+},
+{
+"id": 9127,
+"field": "physics",
+"q": "You wish to put a 1000-kg satellite into a circular orbit 300 km above the earth's surface. How much work must be done to the satellite to put it in orbit? The earth's radius and mass are $R_E}=$ $6.38 \\times 10^6 m$ and $m_E=5.97 \\times 10^{24} kg$. (Unit: 10^10 J)",
+"choices": [
+"2.50",
+"3.98",
+"3.26",
+"2.75",
+"5.00",
+"6.15",
+"1.92",
+"4.50",
+"4.82",
+"7.30"
+],
+"a": "C"
+},
+{
+"id": 2773,
+"field": "psychology",
+"q": "Dan read a list of 30 vocabulary words only once. If he is typical and shows the serial position effect, we would expect that the words he remembers two days later are",
+"choices": [
+"at the end of the list",
+"words that were repeated in the list",
+"the longest words in the list",
+"words related to a specific topic",
+"the last ten words he read",
+"the shortest words in the list",
+"at the beginning of the list",
+"in the middle of the list",
+"distributed throughout the list"
+],
+"a": "G"
+},
+{
+"id": 2863,
+"field": "biology",
+"q": "This process has as its products NADP+, ADP, and sugar.",
+"choices": [
+"Oxidative phosphorylation",
+"Glycolysis",
+"Beta oxidation",
+"Chemiosmosis",
+"Light-dependent reactions",
+"Pyruvate oxidation",
+"Fermentation",
+"Calvin cycle",
+"Krebs cycle",
+"Anaerobic respiration"
+],
+"a": "H"
+},
+{
+"id": 738,
+"field": "business",
+"q": "Mr. Johnson discounted a non-interest bearing draft for $850 due July 12 on July 1 at a discount rate of 5%. Assuming a 365-day year, what were his proceeds?",
+"choices": [
+"$850.28",
+"$846.50",
+"$848.72",
+"$845.00",
+"$850.00",
+"$849.28",
+"$847.72",
+"$851.50",
+"$847.00",
+"$849.00"
+],
+"a": "C"
+},
+{
+"id": 4027,
+"field": "chemistry",
+"q": "The normal boiling point of benzene is 80.10°C. When 1 mole of a solute is dissolved in 1000 g of benzene, the boiling point of the resulting solution is 82.73°C. When 1.2 g of elemental sulfur is dissolved in 50 g of benzene, the boiling point of the solution is 80.36°C. What is the molecular weight of sulfur?",
+"choices": [
+"180 (g / mole)",
+"420 (g / mole)",
+"600 (g / mole)",
+"300 (g / mole)",
+"240 (g / mole)",
+"480 (g / mole)",
+"90 (g / mole)",
+"150 (g / mole)",
+"120 (g / mole)",
+"360 (g / mole)"
+],
+"a": "E"
+},
+{
+"id": 10610,
+"field": "computer science",
+"q": "A TCP entity sends 6 segments across the Internet. The measured round-trip times (RTTM) for the 6 segments are 68ms, 42ms, 65ms, 80ms, 38ms, and 75ms, respectively. Assume that the smooth averaged RTT (RTTs) and Deviation (RTTD) was respectively 70ms and 10ms just before the first of these six samples. According to the Jacobson's algorithm, the retransmission timeout (RTO) is given by one RTTs plus 4 times the value of RTTD. Determine the value of RTO (in ms) after the six segments using the Jacobson's algorithm if the exponential smoothing parameters (a and B) are 0.15 and 0.2 for calculating RTTs and RTTD respectively.",
+"choices": [
+"140.00",
+"97.56",
+"114.28",
+"138.32",
+"150.34",
+"130.45",
+"120.48",
+"110.22",
+"105.62",
+"125.78"
+],
+"a": "C"
+},
+{
+"id": 7050,
+"field": "economics",
+"q": "Scarcity is best defined as",
+"choices": [
+"the opportunity cost of not pursuing a given course of action.",
+"the difference between unlimited wants and limited economic resources.",
+"the difference between unlimited resources and unlimited economic wants.",
+"the opportunity cost of pursuing a given course of action.",
+"the difference between the total benefit of an action and the total cost of that action.",
+"the difference between limited wants and unlimited economic resources.",
+"the total benefit of all economic actions.",
+"the difference between limited wants and limited economic resources.",
+"the total sum of resources available in an economy.",
+"the total cost of all economic actions."
+],
+"a": "B"
+},
+{
+"id": 11449,
+"field": "engineering",
+"q": "The air used for the combustion of a hydrocarbon was suppliedat 25°C and 100kPawith a relative humidity of 48%. Determine (a) the carbon / hydrogen ratio of the fuel on amass basis and (b) the percent theoretical air employed in thecombustion process, if an analysis of the products of combustionyields the following volumetric composition on a drybasis: CO_2 - - 13.0%; O_2 - - 3.1%; CO - - 0.3%.N_2 - - 83.6%",
+"choices": [
+"Carbon / Hydrogen ratio: 7.67, Theoretical air percentage: 125.3%",
+"Carbon / Hydrogen ratio: 5.67, Theoretical air percentage: 120.3%",
+"Carbon / Hydrogen ratio: 6.67, Theoretical air percentage: 110.3%",
+"Carbon / Hydrogen ratio: 6.17, Theoretical air percentage: 100.3%",
+"Carbon / Hydrogen ratio: 6.67, Theoretical air percentage: 115.3%",
+"Carbon / Hydrogen ratio: 7.67, Theoretical air percentage: 90.3%",
+"Carbon / Hydrogen ratio: 7.17, Theoretical air percentage: 110.3%",
+"Carbon / Hydrogen ratio: 5.67, Theoretical air percentage: 105.3%",
+"Carbon / Hydrogen ratio: 8.67, Theoretical air percentage: 95.3%",
+"Carbon / Hydrogen ratio: 4.67, Theoretical air percentage: 130.3%"
+],
+"a": "E"
+},
+{
+"id": 6626,
+"field": "health",
+"q": "Eosinophilic oesophagitis\n",
+"choices": [
+"Is not related to diet",
+"Leads to oesophageal diverticular",
+"Is a result of viral infection",
+"Is not due to allergy",
+"Can be cured with lifestyle modifications only",
+"Is commonly treated with antibiotics",
+"Leads to stomach ulcers",
+"Benefits from antacid therapy",
+"May cause oesopgageal obstruction"
+],
+"a": "I"
+},
+{
+"id": 4950,
+"field": "history",
+"q": "This question refers to the following information.\nRead the following quote.\nI had now decided beyond all question that there existed in the heavens three stars wandering about Jupiter as do Venus and Mercury about the sun, and this became plainer than daylight from observations on similar occasions which followed. Nor were there just three such stars; four wanderers complete their revolutions about Jupiter, and of their alterations as observed more precisely later on we shall give a description here. Also I measured the distances between them by means of the telescope. . . .\nSuch are the observations concerning the four Medicean planets recently first discovered by me, and although from this data their periods have not yet been reconstructed in numerical form, it is legitimate at least to put in evidence some facts worthy of note. Above all, since they sometimes follow and sometimes precede Jupiter by the same intervals, and they remain within very limited distances either to east or west of Jupiter, accompanying that planet in both its retrograde and direct movements in a constant manner, no one can doubt that they complete their revolutions about Jupiter and at the same time effect all together a twelve-year period about the center of the universe.\n—Galileo Galilei, 1610\nWhich of the following conclusions drawn in part from the observations above was the most revolutionary over time?",
+"choices": [
+"The heavens are occupied by bodies revolving around each other rather than by God alone.",
+"The sun is the center of the universe.",
+"The Earth is but one tiny planet in an infinite universe or even multiverse.",
+"There are only four planets in the universe.",
+"Jupiter is the center of the universe.",
+"The Earth is not the center of the universe.",
+"There were four smaller stars that seemed to move around Jupiter.",
+"The universe is a finite space.",
+"Stars are smaller than planets.",
+"Venus and Mercury do not revolve around the sun."
+],
+"a": "C"
+},
+{
+"id": 1285,
+"field": "law",
+"q": "During a deer-hunting season open to rifle hunters, a hunter saw a deer in the forest. He shot his rifle at the deer, hoping to hit and kill it. Instead, he hit and injured a hiker. The hunter had not realized that the hiker was there. Does the injured hiker have an actionable battery claim against the hunter?",
+"choices": [
+"Yes, because the hunter was negligent in not ensuring the area was clear before shooting.",
+"No, because the hunter did not intend to shoot the hiker.",
+"No, because the hiker should have made his presence known to the hunter.",
+"Yes, because the hunter intentionally shot the rifle.",
+"No, because the hunter did not make direct physical contact with the hiker.",
+"No, because the hunter was aiming at a deer, not a human.",
+"Yes, because the hunter had a duty to ensure safety while hunting.",
+"Yes, because the hiker suffered injuries due to the hunter's action.",
+"No, because the hiker was in the forest during hunting season."
+],
+"a": "B"
+},
+{
+"id": 8130,
+"field": "math",
+"q": "What is the greatest common factor of 42 and 84?",
+"choices": [
+"14",
+"21",
+"84",
+"100",
+"70",
+"56",
+"42",
+"7",
+"63",
+"28"
+],
+"a": "G"
+},
+{
+"id": 5248,
+"field": "other",
+"q": "Which of the following has reduced the power of political parties?",
+"choices": [
+"An increase in the number of direct primary elections",
+"A decrease in the number of swing voters",
+"A decline in the number of political action committees",
+"Stricter voter registration requirements"
+],
+"a": "A"
+},
+{
+"id": 10974,
+"field": "philosophy",
+"q": " How many times a day is the Fatihah recited?",
+"choices": [
+"Exactly 17",
+"At least 13",
+"At least 17",
+"At least 20",
+"Exactly 24",
+"At least 24",
+"Exactly 13",
+"Exactly 10",
+"At least 10",
+"Exactly 20"
+],
+"a": "C"
+},
+{
+"id": 10182,
+"field": "physics",
+"q": "Sally is driving along a straight highway in her 1965 Mustang. At when she is moving at in the positive x-direction, she passes a signpost at Her x-acceleration as a function of time is\na_x = 2.0 m/s^2 - (0.10 m / s^3) t\n At X meter's, the car reaches maximum x-velocity? What is X?",
+"choices": [
+"450",
+"490",
+"750",
+"350",
+"517",
+"560",
+"680",
+"630",
+"420",
+"600"
+],
+"a": "E"
+},
+{
+"id": 2803,
+"field": "psychology",
+"q": "Characterize a person who scores high on internality on the Internal-External Control Scale.",
+"choices": [
+"A person with high internality believes success is predominantly determined by external factors like fate or luck.",
+"A person with high internality is likely to be dependent and influenced easily.",
+"A person with high internality on the Internal-External Control Scale is likely to be achievement-oriented, independent, resistant to influence, successful, and prefers tasks relying on skills rather than chance.",
+"A person with high internality tends to be more passive and waits for others to solve problems.",
+"A person with high internality is likely to be unsuccessful and lacking in ambition.",
+"A person with high internality feels that they have little influence over the outcomes of their actions.",
+"A person with high internality prefers tasks relying on luck rather than skills.",
+"A person with high internality frequently blames others for their own mistakes or failures.",
+"A person with high internality is more prone to experience anxiety and stress due to uncontrollable external events."
+],
+"a": "C"
+}
+]

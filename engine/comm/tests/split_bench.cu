@@ -1,4 +1,4 @@
-// The split-cache attention on the four ranks (docs/split-attention.md): its result against the replicated-cache
+// The split-cache attention on the four ranks (docs/HOW-IT-WORKS.md): its result against the replicated-cache
 // sparse_attn, then microseconds a layer pass inside a captured graph: the local attention, the split one (queries
 // gathered, partials exchanged, merged) for BF16 and NVFP4 entries, and its two collectives alone.
 //   split_bench [--fleet FILE] [--rank r] [--local]     (--local: one box, a loop-back proxy, no network, no check)

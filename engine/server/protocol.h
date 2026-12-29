@@ -1,4 +1,4 @@
-// Front-end <-> rank-0 protocol over a Unix stream socket: frame layouts (docs/protocol.md; the DeepSeek engine's
+// Front-end <-> rank-0 protocol over a Unix stream socket: frame layouts (docs/upstream/protocol.md; the upstream DeepSeek engine's
 // version 1 byte for byte, version 2's meanings: HELLO's vocab_size 154,856, eos_id one of the three stop ids).
 // Every frame is a FrameHeader followed by `size` payload bytes: a fixed struct, then arrays.
 // Little-endian, no padding between arrays. Plain C++, no CUDA.

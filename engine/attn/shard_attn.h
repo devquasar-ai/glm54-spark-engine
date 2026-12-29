@@ -1,8 +1,8 @@
-// Sparse MLA attention over a cache split across the ranks by position (docs/split-attention.md).
-// Rank k holds the entries of positions p with p % 4 == k, at local index p / 4. Every rank computes all 64 heads
-// over the keys it holds; the partial means and weights go to the head's rank (comm::alltoall_rows), which merges
-// them. A later loop cycle attends two banks in one softmax: the first cycle's cache at its top-k, and its own cache
-// over the last kWindow positions (a position in both counts twice).
+// Attention over a KV cache split between the four ranks: the part that makes 512K tokens fit (docs/HOW-IT-WORKS.md).
+// Rank k holds the entries of positions p with p % 4 == k, at local index p / 4. Every rank computes all 64 heads over the keys
+// it holds; the partial means and weights go to the rank that owns the head (comm::alltoall_rows), which merges them.
+// In the second run of layers 26-53 a row attends to two banks in one softmax: the first run's cache at its top 2,048 keys, and
+// its own cache over the last kWindow positions (a position in both counts twice, as in the original model).
 #pragma once
 #include "attn/attn.h"
 

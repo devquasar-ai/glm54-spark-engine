@@ -1,4 +1,4 @@
-// The TP=4 decode step (model.h; docs/engine.md "The decode step"): the layer runner over attn/, experts/ and comm/,
+// The TP=4 decode step (model.h; docs/upstream/engine.md "The decode step"): the layer runner over attn/, experts/ and comm/,
 // one CUDA graph per row count, PDL between kernels, the paced L2 prefetch on a side stream.
 #include "model/model.h"
 
@@ -201,8 +201,8 @@ void Model::Impl::mark(int cls, int layer) {
 
 // ---- the paced L2 prefetch ------------------------------------------------------------------------------------
 
-// Window w of layer l (detail::l2pf_window); the budgets: the collectives' measured times (docs/ring.md) at R rows,
-// the attention's lower bound (docs/attention.md).
+// Window w of layer l (detail::l2pf_window); the budgets: the collectives' measured times (engine/comm/ring.h) at R rows,
+// the attention's lower bound (docs/upstream/attention.md).
 void Model::Impl::l2pf(int w, int i_pass, int R) {
   if (!sc || !l2pf_on || prof || i_pass >= kPasses) return;
   const int l = pass_of(i_pass).layer;
@@ -334,7 +334,7 @@ void Model::Impl::layer(int i, int R, const int32_t* pos, const int32_t* rr, con
     gemv(u, kHeads * kKvLora, R, kKvLora, &s, 1, GemvOut::kBF16, 1, st, P);
   }
   mark(kKUv, l);
-  {  // o_proj's f32 partials (INT4 on 4-76, else BF16); glm53's posting variant (oproj.cu, FP8-only) is gone
+  {  // o_proj's f32 partials (INT4 on 4-76, else BF16); the FP8 base engine's posting variant (oproj.cu, FP8-only) is gone
     const GemvSeg s = w.o_proj.seg(part, kDim);
     gemv(o, kOProjK, R, kOProjK, &s, 1, GemvOut::kF32, 1, st, P);
   }
@@ -358,8 +358,8 @@ void Model::Impl::layer(int i, int R, const int32_t* pos, const int32_t* rr, con
     s.fmt = WFmt::kBF16, s.w = w.router, s.n = gx::kE, s.y = gl, s.ldy = gx::kE;
     gemv(xn_, kDim, R, kDim, &s, 1, GemvOut::kF32, 4, st, P);
     if ((flags & kFlagDump) && l == kMtpLayer) dump_rows(sink, l, "router", pos, R, gl, (size_t)gx::kE * 4);
-    // the BF16 shared expert through the GEMV (experts.md § 8.3): gate/up interleaved with the SwiGLU epilogue
-    // (h = bf16(bf16(silu(g)) * u)) at split-K 4, then down to f32 partials in ys. Decision 8 (the default): k_down
+    // the BF16 shared expert through the GEMV (docs/upstream/experts.md § 8.3): gate/up interleaved with the SwiGLU epilogue
+    // (h = bf16(bf16(silu(g)) * u)) at split-K 4, then down to f32 partials in ys. The one-rounding rule (the default): k_down
     // adds ys into yr's f32 sum after the routed experts and one all-reduce takes yr (posted or not), rounded once.
     // kTuneMoeBf16Combine (the old order, output-changing): ys the all-reduce's second partial (forwarded when
     // posted), y = bf16(bf16(sum routed) + bf16(sum shared))
@@ -501,7 +501,7 @@ uint64_t Model::Impl::launch(const Batch& b, Sink* sink) {
     const bool same = r > 0 && b.sess[r] == b.sess[r - 1];
     // the chain of the session's last row writes MTP entries up to passes - 1 positions past it: the last position
     // written is pos + max(passes, 1) - 1 (was "pos + passes <", one short: a verify step whose last row's chain
-    // ended on the pool's last position died, docs/serving.md § 8)
+    // ended on the pool's last position died, docs/upstream/serving.md § 8)
     const int reach = std::max(passes, 1);
     bool ok = b.pos[r] >= 0 && b.pos[r] + reach <= opt.max_ctx && b.slot[r] >= 0 && b.slot[r] < opt.slots &&
               (size_t)b.slot[r] * stride + b.pos[r] + reach <= pool_positions() && b.sess[r] >= 0 &&
@@ -779,7 +779,7 @@ void Model::set_graphs(bool on) {
 double Model::step_bytes(double experts, bool with_mtp) const {
   using namespace ::glm;
   // every bound weight in its own format's bytes (Proj::bytes: weight_bytes of BF16 / kBF16T / INT4), the routed
-  // experts at the layer's format; per layer as attention.md § 2 (36.50 / 31.82 MB INT4 full / shared attention,
+  // experts at the layer's format; per layer as docs/upstream/attention.md § 2 (36.50 / 31.82 MB INT4 full / shared attention,
   // 87.20 / 82.51 MB BF16), the dense MLPs, the shared experts and the head
   const Impl& I = *d_;
   double b = 0;

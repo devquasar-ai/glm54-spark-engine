@@ -1,4 +1,4 @@
-//! The GLM-5.3 pre-tokeniser, hand-written instead of run through a regex engine.
+//! The GLM-5.4 pre-tokeniser, hand-written instead of run through a regex engine.
 //!
 //! tokenizer.json has one `Split` (behaviour `Isolated`) with the Qwen2/GLM-4 pattern, then a
 //! byte-level map:

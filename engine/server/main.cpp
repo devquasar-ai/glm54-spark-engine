@@ -1,39 +1,46 @@
-// glm54_rank: one rank of the GLM-5.4 engine as a service (docs/serving.md). Every rank runs it with the same
-// arguments (run4.sh, service.sh); rank 0 serves the front-end (glm54front) on --socket, ranks 1-3 follow its commands.
+// glm54_rank: the engine's program. The same program with the same options runs on each of the four Sparks (tools/glm54.sh starts
+// them). Rank 0 answers the front end (glm54front) on a socket; ranks 1-3 follow its commands (cmd.h).
+//
 //   glm54_rank [--fleet FILE] [--rank R] --mode serve [options]
-// Weights: --weights PATH ("%d": the rank; "fleet", the default: the fleet file's RANK<r>_WEIGHTS) with
-//   --fill-experts (routed-expert pools the file has not filled yet run synthetic: the text is meaningless, the
-//   serving is real), or --synthetic (no file). --pools N, --seed S: the synthetic pools.
-// Serving: --socket PATH (/tmp/glm54-engine.sock), --image-dir DIR (the front-end's encoded images: image.h), --max-ctx N (262144: positions a session may reach),
-//   --slots N (16: sessions a decode step, B2), --slice N (64: time-slicing's turns, B1), --chunk N (4096: rows a
-//   prefill chunk), --splits N (16: sparse attention's split-K at every row count, so that a session's tokens do
-//   not depend on the others in its steps), --name NAME (glm-5.4).
-// The cache pool (paged, docs/serving.md): pages of --page N positions (1024); every rank offers, after the weights
-//   and the prefill buffers, the smaller of its free device memory less --device-margin-gib (1) and its MemAvailable
-//   less --margin-gib (8 on rank 0, --worker-margin-gib 8 on the others: the fleet's memory rule keeps 8 GiB
-//   available on every box) and less --device-margin-gib again (what CUDA allocates after the pool, graphs and the
-//   spec buffers, ~0.7 GiB: without it rank 2 went to 7.36 GiB at the service's start of 2026-10-14 16:55), and all
-//   take the smallest offer, at most --kv-gib (default: no cap). Free device memory
-//   binds: CUDA on GB10 allocates free pages only and does not reclaim the page cache (a pool sized from MemAvailable
-//   on 2026-10-14 13:33 ran rank 0 out of memory: docs/serving.md § 3), so the rank file's own cache is dropped
-//   before the load and other files' cache (another engine's) caps the pool. The memory guard: after the weights and the prefill
-//   buffers every rank reports its MemAvailable, and all ranks stop when one has less than --min-free-gib (8) plus
-//   one page; the MemAvailable after the pool is logged too. A 256k session (262,144 positions) is 23.6 GiB a rank.
-// The disk tier: --disk-gib N (32; 0: none) in --disk-dir (the fleet's RANK<r>_SPILL), files rank<r>[.tag].spill
-//   (--disk-tag T); each rank offers its directory's free space less --disk-margin-gib (32), rank 0 at most
-//   --disk-rank0-gib (0: rank 0's data disk holds its 82 GB rank file with ~35 GB left, so the tier is off unless
-//   this is set; every rank holds the whole cache, so the tier is as large as the smallest offer), and all take the
-//   smallest offer.
-// Kept sessions: --keep-gib N (0): a planned stop (SIGTERM) keeps up to N GiB of sessions for the next start, none
-//   unused for --keep-days (7).
-// Drafts (speculative decoding with the MTP layer, docs/serving.md "Drafts"): on by default, up to --spec-drafts K
-//   (6, at most 12) a session a step, as many as its gate's acceptance pays for under --spec-cost C1,DROW (ms: a
-//   step's first row with draft pass 1, each row more with its pass; default 48,13: measured 2026-12-28); --no-spec: plain decoding (the
-//   same tokens). The model's Options::drafts is K (0 with --no-spec: no MTP work at all). --spec-force N (tests):
-//   N drafts every step whatever the gate says; --spec-oracle (tests): a request identical to an earlier one (prompt,
-//   sampling, max_new) takes that one's tokens as its drafts, about one in four changed.
-// --step-timeout S (120): the watchdog's limit for one step or chunk. --index-scratch-mib N (512): the prefill
-// indexer's score scratch (128 with --chunk 2048: the memory rule's setting beside the 76.6 GiB rank files).
+//
+// Order of a start: read the options, compare them over the ring (all ranks must agree), load the weights, allocate the prefill
+// buffers, size the cache pool from the memory left, open the SSD files, take back kept sessions, serve or follow.
+//
+// The defaults below are the program's; the ones in brackets [] are what tools/glm54.sh passes, where it differs.
+//
+// Weights   --weights PATH   "%d" is the rank; "fleet" (default): the fleet file's RANK<r>_WEIGHTS
+//           --synthetic      random weights, no file (--pools N, --seed S); --fill-experts: random experts for a file without them
+// Serving   --socket PATH    /tmp/glm54-engine.sock
+//           --image-dir DIR  the front end's encoded images (image.h)
+//           --max-ctx N      262144 [524288]: positions a session may reach
+//           --slots N        16: sessions in one decode step;  --slice N  64: tokens a turn when more than that are waiting
+//           --chunk N        4096: rows of a prefill command
+//           --grow N         1024: positions a session's pages get beyond its need, so that it moves less often
+//           --splits N       16: how attention splits its sums; one value at every row count, so that a session's tokens do not
+//                            depend on who shares its steps
+//           --name NAME      glm-5.4
+//           --step-timeout S 120: a step or chunk that takes longer ends the process (the watchdog)
+//           --index-scratch-mib N  512: memory for the scores of prefill's key search
+// Cache     --page N         1024: positions a page. The pool is as large as the memory left after weights and prefill buffers allows on
+//                            the fullest rank, all ranks alike. CPU and GPU share one memory on a Spark, so each rank offers the
+//                            smaller of free device memory and MemAvailable, less:
+//           --margin-gib, --worker-margin-gib   8 [4]: left for the system on rank 0 / on the others
+//           --device-margin-gib 1: left for what CUDA allocates after the pool
+//           --min-free-gib   8 [5]: no start when a rank would have less than this, plus a page, left
+//           --kv-gib         a cap (default: none);  --no-reclaim: do not push file cache out of memory for the pool
+//                            CUDA takes free pages only, never the page cache: the weight file's cached pages are dropped before
+//                            the load, and other programs' file cache makes the pool smaller. Each rank holds a quarter of a session's
+//                            cache, about 10.8 KB a token (512K tokens: 5.3 GiB a rank).
+// SSD       --disk-dir DIR   (default: the fleet file's RANK<r>_SPILL); files rank<r>[.TAG].spill (--disk-tag TAG)
+//           --disk-gib N     32 [64]: idle sessions' space on each rank; 0: none. All ranks use the smallest offer
+//           --disk-rank0-gib N  0 [64]: the cap on rank 0. A session needs its pages on all four, so 0 here turns the tier off
+//           --disk-margin-gib N 32: free space that stays on the disk
+//           --keep-gib N     0 [64]: a planned stop (SIGTERM) keeps up to this much of the sessions for the next start,
+//           --keep-days N    7: but none that was unused for longer
+// Drafts    --spec-drafts K  6 (at most 12): drafts a session a step at most; how many are checked is decided by model/spec.h with
+//           --spec-cost C1,DROW  48,13: ms of a step's first row, and of each row more. --no-spec: no drafts, the same text
+//           --no-lookup: no drafts looked up in the session's own text (lookup.h)
+//           --spec-force N, --spec-oracle   tests only: always N drafts; an earlier identical request's tokens as drafts
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>

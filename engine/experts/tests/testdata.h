@@ -1,6 +1,6 @@
 // Random expert layers in the real formats for the tests and the bench: canonical tensors (as the checkpoint
 // stores them), packed with layout.h's packers, uploaded with their descriptors. A layer has one format
-// (LayerW::fmt): INT4 (altar-1's layers 4-76), BF16 (3, 77, 78) or NVFP4 (kept for the MTP layer's option).
+// (LayerW::fmt): INT4 (the INT4 base model's layers 4-76), BF16 (3, 77, 78) or NVFP4 (kept for the MTP layer's option).
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -43,7 +43,7 @@ struct HostMat {
 // NVFP4 scale bytes: e4m3 in [2^-3, 2^3), positive
 GX_HD uint8_t rnd_scale(uint64_t h) { return (uint8_t)(0x20 + h % 0x30); }
 // INT4 scale: a positive bf16 in [2^-9, 2^-5) with a random mantissa (the checkpoint's experts' range is
-// 2^-12 .. 2^-4: docs/findings.md A0), so values (u - u_z) s are ~1e-2 and the products are inexact as often as
+// 2^-12 .. 2^-4: docs/upstream/findings.md A0), so values (u - u_z) s are ~1e-2 and the products are inexact as often as
 // the real ones
 GX_HD uint16_t rnd_i4_scale(uint64_t h) { return (uint16_t)(((118 + h % 4) << 7) | ((h >> 8) & 0x7F)); }
 // BF16 value: sign, exponent 2^-12 .. 2^-4, random mantissa (no zero, NaN or infinity)
@@ -116,7 +116,7 @@ inline uint32_t fmt_of(const std::string& s) {  // "i4", "b16", "q4"
 }
 inline const char* fmt_tag(uint32_t f) { return f == kINT4 ? "i4" : f == kBF16 ? "b16" : f == kNVFP4 ? "q4" : "?"; }
 
-// a fused FP8 shared expert (GLM-5.3's; the kernels keep it): canonical e4m3 [N][K] and f32 block scales [N/128][K/128]
+// a fused FP8 shared expert (the base engine's; the kernels keep it): canonical e4m3 [N][K] and f32 block scales [N/128][K/128]
 struct HostFp8 {
   int N = 0, K = 0;
   std::vector<uint8_t> w, packed;
@@ -142,8 +142,8 @@ inline HostFp8 make_fp8(int N, int K, uint64_t seed, float scale) {
 constexpr float kS2Up = 1.f / 192, kS2Down = 1.f / 64;  // NVFP4 layers' s2
 
 // A layer of NS stored experts of one format; expert id e of the layer uses stored expert map[e]. With fused,
-// a synthetic FP8 shared expert runs inside the kernels (GLM-5.3's arrangement, still supported); without it
-// (altar-1: the shared expert is BF16 and runs through attn's GEMV) the kernels run none and ys is an input.
+// a synthetic FP8 shared expert runs inside the kernels (the base engine's arrangement, still supported); without it
+// (the INT4 base model: the shared expert is BF16 and runs through attn's GEMV) the kernels run none and ys is an input.
 // Device copies on demand.
 struct TestLayer {
   int NS = 0;
@@ -236,85 +236,6 @@ struct TestLayer {
     d_pool = nullptr, d_sg = d_su = d_sd = nullptr, d_sgs = d_sus = d_sds = nullptr, d_desc = nullptr;
   }
 };
-
-// Real (or random) experts written by engine/weights/int4_pack.py dump / dump-random: index.tsv has a line
-// "S tag expert" per stored expert, then three "M proj fmt s2-bits-hex N K prefix"; each matrix's files are
-// prefix.wp / .s / .zp (INT4) or .w (BF16) (the rank's canonical slice), .packed (the Python packer's blocks), .desc
-// (its MatDesc at off 0) and .val (the contract's values, bf16 [N][K], from int4_pack.value_bits).
-struct RealMat {
-  std::string tag, proj, prefix;
-  int expert = 0;
-  std::vector<uint8_t> desc;
-  std::vector<uint16_t> val;
-};
-inline std::vector<uint8_t> slurp(const std::string& p) {
-  FILE* f = fopen(p.c_str(), "rb");
-  if (!f) die("%s: cannot open", p.c_str());
-  std::vector<uint8_t> v;
-  uint8_t buf[1 << 16];
-  for (size_t n; (n = fread(buf, 1, sizeof buf, f)) > 0;) v.insert(v.end(), buf, buf + n);
-  fclose(f);
-  return v;
-}
-// All matrices of the dump in index order (any mix of formats)
-inline void load_real(std::vector<HostMat>& hm, std::vector<RealMat>& rm, const std::string& dir) {
-  FILE* f = fopen((dir + "/index.tsv").c_str(), "r");
-  if (!f) die("%s/index.tsv: cannot open", dir.c_str());
-  hm.clear();
-  rm.clear();
-  char line[1024], a[64], b[64], c[512];
-  std::string tag;
-  int expert = 0;
-  while (fgets(line, sizeof line, f)) {
-    if (line[0] == 'S') {
-      if (sscanf(line, "S %63s %d", a, &expert) != 2) die("%s: bad line %s", dir.c_str(), line);
-      tag = a;
-      continue;
-    }
-    unsigned fmt, s2b;
-    int N, K;
-    if (sscanf(line, "M %63s %u %x %d %d %511s", b, &fmt, &s2b, &N, &K, c) != 6) die("%s: bad line %s", dir.c_str(), line);
-    if (fmt != kINT4 && fmt != kBF16) die("%s: format %u (INT4 2 or BF16 3)", dir.c_str(), fmt);
-    HostMat m;
-    m.fmt = fmt, m.N = N, m.K = K;
-    memcpy(&m.s2, &s2b, 4);
-    const std::string p = dir + "/" + c;
-    if (fmt == kINT4) {
-      m.w = slurp(p + ".wp"), m.s = slurp(p + ".s");
-      const std::vector<uint8_t> z = slurp(p + ".zp");
-      m.zp.resize(z.size() / 4);
-      memcpy(m.zp.data(), z.data(), z.size());
-      if (m.w.size() != (size_t)N * K / 2 || m.s.size() != (size_t)N * K / 32 * 2 || m.zp.size() != (size_t)N / 8 * K / 32)
-        die("%s: INT4 sizes", p.c_str());
-    } else {
-      m.w = slurp(p + ".w");
-      if (m.w.size() != (size_t)N * K * 2) die("%s: BF16 size", p.c_str());
-    }
-    m.packed = slurp(p + ".packed");
-    RealMat r;
-    r.tag = tag, r.proj = b, r.prefix = c, r.expert = expert, r.desc = slurp(p + ".desc");
-    const std::vector<uint8_t> v = slurp(p + ".val");
-    r.val.resize(v.size() / 2);
-    memcpy(r.val.data(), v.data(), v.size());
-    if (m.packed.size() != mat_bytes(fmt, N, K) || r.desc.size() != sizeof(MatDesc) || r.val.size() != (size_t)N * K)
-      die("%s: sizes", p.c_str());
-    hm.push_back(std::move(m));
-    rm.push_back(std::move(r));
-  }
-  fclose(f);
-  if (hm.empty() || hm.size() % 3) die("%s: %zu matrices", dir.c_str(), hm.size());
-}
-// A layer of the dump's experts of format fmt (whole experts: gate, up, down), or NS = 0 if it has none
-inline void real_layer(TestLayer& L, const std::vector<HostMat>& hm, uint32_t fmt, uint64_t seed) {
-  L.m.clear();
-  for (size_t i = 0; i + 2 < hm.size(); i += 3)
-    if (hm[i].fmt == fmt) {
-      if (hm[i + 1].fmt != fmt || hm[i + 2].fmt != fmt) die("real_layer: an expert of mixed formats");
-      for (int j = 0; j < 3; ++j) L.m.push_back(hm[i + j]);
-    }
-  L.NS = (int)L.m.size() / 3, L.fmt = fmt, L.fused = false;
-  if (L.NS) L.finish(seed);
-}
 
 // bf16 activations, roughly unit RMS (a normed hidden state)
 inline void rnd_x(std::vector<__nv_bfloat16>& x, size_t n, uint64_t seed) {

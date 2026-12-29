@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """ring.cpp's segment arithmetic (split_at, rs_split, direct_segs, relay_seg, transcribed) checked by
-enumeration, from the audit in docs/ring.md's send-buffer race section: for every post size to 4 MiB,
+enumeration, from the audit in engine/comm/ring.h's send-buffer race section: for every post size to 4 MiB,
 every sender and several slow-link shares, each rank gets exactly what it needs of the post, once,
 16-byte aligned, and each relay forwards the part its neighbour sent it as A. ~6 s:
   python3 engine/comm/tests/seg_model.py [SLOW_LINK]     (default 0, ring_config.h's kSlowLink)"""

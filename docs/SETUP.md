@@ -88,4 +88,4 @@ pictures of the requests being answered fill the limit by themselves, a further 
 ~/glm54-run/run54.sh 120 --max-ctx 262144 --drafts 2 bench 262000 1,4,16      # decode steps over a full cache
 ~/glm54-run/run54.sh 120 --max-ctx 262144 pp 0 512,4096,16384                 # prompt processing
 ```
-Stop the server first. Front end: `cargo test --release` in `frontend/` (needs the checkpoint's `tokenizer.json` there).
+Stop the server first. With the server running, `bench/run.py` is the standard test ([bench/README.md](../bench/README.md)). Front end: `cargo test --release` in `frontend/` (needs the checkpoint's `tokenizer.json` there).

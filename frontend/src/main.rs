@@ -26,7 +26,7 @@ fn usage() -> ! {
                                 ids (N.out.json; debugging and bench traces)
       --hold-s N                while the engine is down (the ring lent, or a restart), a request
                                 waits this long (600), then is answered 503 with Retry-After: 60
-      --admin-socket PATH       commands from service.sh (mode 600): status, hold IDLE_S, release
+      --admin-socket PATH       commands (mode 600): status, hold IDLE_S, release
       --table-file PATH         the session table, saved here at a stop and taken back at the next
                                 start (mode 600, in a directory of mode 700; it holds the
                                 conversations' text), so that the engine's kept sessions are found again
@@ -36,8 +36,8 @@ fn usage() -> ! {
       --vision-idle-s N         the encoder ends after this long without an image: 300
       --table-days N            sessions unused for longer are not kept: 7
   glm54front admin --socket PATH <command>               one command to a server's admin socket; prints
-                                                      the answer (docs/engine.md, \"Launch and stop\")
-  glm54front mock-engine [options]                       a rank-0 stand-in (docs/protocol.md)
+                                                      the answer (docs/upstream/engine.md, \"Launch and stop\")
+  glm54front mock-engine [options]                       a rank-0 stand-in (docs/upstream/protocol.md)
       --socket PATH             /tmp/glm54-engine.sock
       --delay-ms N              per generated token: 5
       --prefill-tps N           simulated prefill tokens/s: 20000
@@ -339,7 +339,7 @@ fn enccheck(args: &[String]) {
         std::process::exit(1)
     });
     let (mut n_render, mut n_err, mut n_parse, mut toks, mut bad) = (0usize, 0usize, 0usize, 0usize, 0usize);
-    let mut n_glm = 0usize; // cases GLM-5.3's template renders differently (gen_encoding_cases.py --glm53-template)
+    let mut n_glm = 0usize; // cases the base engine's template renders differently (gen_encoding_cases.py --glm53-template)
     let mut rng = 0x9E3779B97F4A7C15u64;
     let mut report = |name: &str, what: String| {
         bad += 1;

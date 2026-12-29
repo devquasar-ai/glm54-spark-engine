@@ -1,7 +1,8 @@
-// The session store's disk tier on one rank (docs/serving.md): base.spill, a file of `pages` pages of page_bytes
+// The session store's disk tier on one rank (docs/upstream/serving.md): base.spill, a file of `pages` pages of page_bytes
 // (one pool page of the paged cache, Model::cache_get's layout), written and read through one pinned staging page
 // (O_DIRECT when the file system takes it). Rank 0 decides which page holds what; every rank keeps a hash of each
-// page it wrote and checks it when the page comes back (a mismatch stops the process).
+// page it wrote and checks it when the page comes back. A page that cannot be written or comes back different is reported
+// to the caller, which gives up that session only (cmd.cpp spill, unspill).
 // Kept sessions: keep(gen) syncs the file and writes base.index (the generation, the run id, the geometry, the
 // pages' hashes); the next start's kept_check reads it back, and a start whose ranks all found the same generation
 // opens the file as it is. The index is removed either way, so that a crash from then on starts clean.
@@ -29,8 +30,8 @@ class Disk {
   size_t page_bytes() const { return page_bytes_; }
   void* staging() const { return stage_; }  // page_bytes of pinned host memory
   const std::string& path() const { return path_; }
-  void write_page(int p);  // the staging page to page p
-  void read_page(int p);   // page p to the staging page, its hash checked
+  bool write_page(int p);  // the staging page to page p; false (and a line in the log): the SSD did not take it
+  bool read_page(int p);   // page p to the staging page; false: unreadable, or not what was written
   void keep(uint64_t gen);  // sync, then base.index
 
  private:

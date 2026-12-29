@@ -1,4 +1,4 @@
-// Prefill (docs/engine.md, "Prefill"): a prompt's positions in chunks of up to Options::prefill_rows rows, through
+// Prefill (docs/upstream/engine.md, "Prefill"): a prompt's positions in chunks of up to Options::prefill_rows rows, through
 // the same layers as the decode step with the kernels' prefill paths: the FP8 projections as attn's tensor-core
 // gemm() over the whole chunk (kTunePfGemm, on by default: each output equals the 16-row GEMV's bit for bit, attn's
 // test P; off: the 16-row GEMV launches), the BF16 router as attn's gemm_bf16() (kTunePfRouter; the BF16 GEMV's
@@ -8,7 +8,7 @@
 // (the all-reduce's sums, in rank order), the residual add and RMSNorm on this rank's quarter of the rows (attn's
 // rmsnorm: the fused all-reduce's bits), and an all-gather of the quarter's residual and normed rows. So every
 // value the decode step computes row by row is computed here with the same bits, except the routed experts'
-// (prefill sums their K in another order, experts.md § 6). The MTP layer's cache is filled for the chunk's rows
+// (prefill sums their K in another order, docs/upstream/experts.md § 6). The MTP layer's cache is filled for the chunk's rows
 // (eh_proj, its input norm, its x-projection and attn_prep: no attention, no MoE). With kTunePfOverlap (default) the
 // layers run on two pieces of the chunk's rows, a piece's collectives on a second stream while the other piece
 // computes (prefill_chunk below); the same bits.
@@ -152,7 +152,7 @@ void detail::pf_proj(bool use_gemm, const uint16_t* x, int ldx, int M, int K, co
 // (and b) reduce-scattered by rows, the residual add and the next norm on this rank's quarter of the piece's rows,
 // the quarter's h and xn rows all-gathered. A row's sums are the four ranks' partials added in rank order wherever
 // the piece boundaries fall, and the add and the norm go row by row: any split of the chunk gives the same bits.
-// sum2 (the MoE layer under decision 8): a + b in f32 is this rank's one contribution (the send copy adds them), so
+// sum2 (the MoE layer with one rounding): a + b in f32 is this rank's one contribution (the send copy adds them), so
 // one reduce-scatter; else b is a second partial reduced on its own, y = bf16(bf16(sum a) + bf16(sum b)).
 static void sublayer_end(const comm::DevChannel& ch, int rank, Model::Impl::Pre& p, int r0, int m, const float* a,
                          const float* b, const uint16_t* norm, cudaStream_t st, int blocks, bool sum2 = false,
@@ -181,7 +181,7 @@ struct Piece {
 };
 }  // namespace
 
-// The layers of a chunk run piece by piece with kTunePfOverlap (docs/engine.md, "Prefill overlap"): each sublayer
+// The layers of a chunk run piece by piece with kTunePfOverlap (docs/upstream/engine.md, "Prefill overlap"): each sublayer
 // computes the pieces' rows in order on st while the sublayer ends of the pieces before run on p.cs, so the ring's
 // time hides behind the compute. A row's arithmetic is the whole chunk's: the projections, the router, the indexer,
 // the attention and the experts compute a row alike whatever rows share the launch (attn's test P, experts.h's
@@ -254,7 +254,7 @@ void Model::Impl::prefill_chunk(int sl, int a, int M, const int32_t* tokens, boo
   const bool ov = P > 1;
   const cudaStream_t cs = ov ? p.cs : st;
   const int cb = ov ? std::clamp(opt.prefill_comm_blocks, 1, 16) : 16;
-  const bool c8 = !tune(kTuneMoeBf16Combine);  // the MoE layers' yr + ys in one reduce-scatter (decision 8)
+  const bool c8 = !tune(kTuneMoeBf16Combine);  // the MoE layers' yr + ys in one reduce-scatter (one rounding of the sum)
   const bool r2 = tune(kTuneResRound2);        // the residual adds' old double rounding (output-changing)
   auto rec = [&](cudaStream_t s) {  // a fresh event recorded on s (a ring of them, each waited on long before reuse)
     const cudaEvent_t e = p.ev[p.evi++ % Pre::kEv];

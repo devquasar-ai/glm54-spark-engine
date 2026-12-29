@@ -1,13 +1,10 @@
-// GLM-5.3's collectives at TP=4 (docs/ring.md, "GLM's collectives"), built from the ring_dev.cuh halves:
-// the per-layer all-reduce of hidden-size f32 partials (plain, or fused with the residual add and the next
-// RMSNorm), the row-interleaved all-gathers the attention side reads in place (the x-projection with the
-// indexer's head weights, the indexer queries, the position-split indexer's candidates), the head's
-// vocabulary-split logits (all-gathered, or a top-k exchange), at 1-16 rows; and the same all-gathers
-// pipelined for prefill chunks. The sizes are the model's (attn/attn.h), compile-time.
+// The ring exchanges shaped for this model, built from the halves in ring_dev.cuh: the all-reduce of f32 partials (plain, or fused
+// with the residual add and the next norm), the all-gathers the attention reads in place (projections, indexer queries and
+// candidates), the head's logits; for 1-16 rows, and pipelined for prefill chunks. Sizes come from attn/attn.h at compile time.
 //
-// Every rank must call the same collectives in the same order (as comm::). All are CUDA-graph capturable.
-// With pdl, a kernel waits for its predecessor (griddepcontrol.wait) before it touches anything, and lets its
-// dependents launch once it has posted; launched without PDL the wait is a no-op.
+// Every rank must call the same collectives in the same order. All can be recorded in a CUDA graph. With pdl, a kernel waits for its
+// predecessor (griddepcontrol.wait) before it touches anything and lets its dependents launch once it has posted;
+// launched without PDL the wait does nothing.
 #pragma once
 #include <cstddef>
 #include <cstdint>
@@ -45,7 +42,7 @@ static_assert(kXRows * 2 % 16 == 0 && kXRowsShared * 2 % 16 == 0 && kLogitsBf16R
 // partials in rank order: the same bits as comm::allreduce_f32, on every rank, run to run.
 // allreduce_hidden: out_f32 [R][6144] the sums and/or out_bf16 [R][6144] the sums rounded to bf16 (either null).
 // allreduce_add_norm, the residual add and the next RMSNorm fused into the end (the reference's contract mode,
-// glm53 DESIGN decision 8: the f32 sum rounded to bf16 once, when added to the residual; the norm bit for bit attn's
+// docs/upstream/DESIGN.md: the f32 sum rounded to bf16 once, when added to the residual; the norm bit for bit attn's
 // rmsnorm kernel):
 //   h = bf16(f32(res) + sum) -> res_out (may be res); xn = bf16(w * bf16(h * rsqrt(mean(h^2) + eps)))
 // round2 (every add-norm variant; the model's kTuneResRound2, the engine's order before 2026-10-14, output-changing):
@@ -61,7 +58,7 @@ void allreduce_hidden(const DevChannel& ch, const float* part, int R, float* out
 void allreduce_add_norm(const DevChannel& ch, const float* part, int R, const uint16_t* res, uint16_t* res_out,
                         const uint16_t* w, float eps, uint16_t* xn, cudaStream_t st, bool pdl = false, int slices = 0,
                         bool round2 = false);
-// The MoE layer's old combine (the model's kTuneMoeBf16Combine; decision 8 uses allreduce_add_norm on yr + ys): two
+// The MoE layer's old combine (the model's kTuneMoeBf16Combine; the one-rounding rule uses allreduce_add_norm on yr + ys): two
 // partials (the routed experts' yr and the shared expert's ys, experts.h moe_decode), each all-reduced as above in
 // one collective (2 R rows of 24,576 B a rank), then y = bf16(bf16(sum) + bf16(sum2)) (experts.h finalize) and
 // h = bf16(res + y) and the RMSNorm (y is a bf16 value already: round2 changes nothing here).
@@ -97,7 +94,7 @@ inline constexpr int kMaxRowSegs = 4;
 void allgather_rows(const DevChannel& ch, const RowSeg* segs, int nseg, int rows, cudaStream_t st, int blocks = 0,
                     size_t chunk = 0, bool pdl = false);
 
-// The x-projection's outputs, in place (docs/attention.md § 1): xg [R][4][xrows] bf16, rank r's GEMV having
+// The x-projection's outputs, in place (docs/upstream/attention.md § 1): xg [R][4][xrows] bf16, rank r's GEMV having
 // written its xrows at xg + r xrows (ldy 4 xrows); on full-indexer layers also the indexer's head weights,
 // iw [R][32] f32, rank r's 8 at iw + 8 r (index_weights' ldw 32). full: xrows = 688 and iw; else 656, iw unused.
 // Any row count (prefill chunks pipeline).

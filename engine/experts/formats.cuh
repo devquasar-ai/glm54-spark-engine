@@ -1,7 +1,6 @@
 // The routed formats' decoders, host and device (__host__ __device__ so the CPU checks run the very code the
 // kernels run), plus the device-only helpers the kernels share and the format traits they are templated on.
-// GLM-5.3's NVFP4 decoders unchanged; the INT4-g32 (compressed-tensors pack-quantized) and BF16 families new
-// (docs/experts.md section 2).
+// GLM-5.4 uses the NVFP4 family; INT4 and BF16 are the upstream models' (docs/upstream/experts.md section 2).
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -94,7 +93,7 @@ inline uint32_t q4_scale_f2_host(uint8_t s) {  // bf16(e4m3(s) * 2^96), both hal
 // ---- INT4-g32, asymmetric (compressed-tensors pack-quantized) --------------------------------------------------
 // The checkpoint stores a signed 4-bit value q and zero point z as nibbles u = q + 8, u_z = z + 8, and
 // compressed-tensors' dequantize is bf16(bf16(q) - bf16(z)) * bf16 scale in BF16 arithmetic: the difference
-// q - z = u - u_z is exact, the product is rounded once to nearest even (docs/model.md, docs/findings.md A0).
+// q - z = u - u_z is exact, the product is rounded once to nearest even (docs/upstream/model.md, docs/upstream/findings.md A0).
 // Here: (0x4300 | u) is the bf16 128 + u exactly (ulp 1 in [128, 256)); subtracting 128 + u_z gives u - u_z
 // exactly; one bf16 multiply by the scale rounds the exact product as the library does.
 // 16 stored nibbles of one group (lo = values 0..7, hi = 8..15, value i at bits 4 (i % 8): the checkpoint's own
@@ -203,7 +202,7 @@ __device__ __forceinline__ void pdl_wait() { asm volatile("griddepcontrol.wait;"
 // kE hold key -inf and never win): lane k < 8 writes pick k's expert to idx[k] and its weight to w[k]. k_route's
 // body; the decode kernels run it on the router's logits themselves (DecodeCfg::logits) with the same bits. Ties
 // go to the lower expert id (torch.topk's order on the reference's keys, tested).
-constexpr int kRJ = (kE + 31) / 32;  // 6 at 168
+constexpr int kRJ = (kE + 31) / 32;  // 8 at 256
 __device__ __forceinline__ void route_warp(const float* __restrict__ logits_row, const float* __restrict__ bias, int lane,
                                            int* idx, float* wout) {
   float s[kRJ], key[kRJ];

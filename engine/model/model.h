@@ -1,26 +1,32 @@
-// The TP=4 forward of altar-1 (GLM-5.3 with 168 routed experts, INT4 and BF16 weights) on one rank (docs/engine.md):
-// the layer runner over the kernels of engine/attn and engine/experts and the collectives of engine/comm. Every rank holds a Model and makes the same calls in the
-// same order; the residual stream, the routing, the index choices and the sampled tokens are bit-identical on
-// all four (the collectives sum in rank order).
+// The GLM-5.4 forward pass on one of the four Sparks ("rank" 0-3): weights, KV cache, decode steps and prompt processing.
+// Built from the kernels in engine/attn and engine/experts and the ring exchanges in engine/comm. Used by the server
+// (engine/server) and by the test programs engine/model/tools/ring54.cu (four Sparks) and local54.cu (one GPU).
 //
-// A decode step takes R <= 16 rows, each a (session slot, position, token); a session's rows are consecutive and
-// ascend one position at a time (a verify step's or a teacher-forced run's), sessions in slots of their own. Each
-// row computes, bit for bit, what it computes in any other step (no kernel's result depends on the other rows).
-// The step is one CUDA graph per row count (PDL between its kernels), queued one ahead of the host: a row's token
-// may be -1 - j, row j of the previous step's sample, which the device fills in.
+// The model: 78 layers, of which 26-53 run twice (106 passes, config.h), 256 routed experts a layer of which 8 are used
+// a token, plus the MTP layer (78) that drafts tokens. Weights and KV cache are NVFP4 (4 bits), activations bf16.
 //
-// Prefill runs a prompt's positions [a, a + M) of one slot in chunks of up to 8192 rows through the same layers
-// with the kernels' prefill paths; it leaves the state the decode steps would have left, up to summation order.
-// The MTP layer (78) keeps its own cache: prefill fills it for the prompt (no MoE), and each decode step's draft
-// pass 1 (the MTP layer for each row: the token after it, the row's final hidden) writes the row's entry; the
-// session's chain starts at its last row (a verify step: its last accepted row) and drafts Batch::passes tokens,
-// pass k > 1 at the next position on the MTP's own hidden (docs/engine.md, "Drafts").
+// What must stay true:
+//  * Every rank makes the same calls in the same order with the same arguments. A rank that skips one leaves the others
+//    waiting until the watchdog ends the process.
+//  * The hidden state, the routing, the chosen keys and the sampled tokens are the same bits on all four ranks: sums over
+//    the ranks are always taken in rank order.
+//  * A row's result does not depend on the other rows of its step. That is why a verify step gives the tokens plain
+//    decoding gives, and why several users can share a step.
 //
-// Speculative decoding (G7): a verify step (Batch::spec) feeds a session's token and its drafts as consecutive rows;
-// each row is sampled as in any step (the same bits, Options::attn_splits fixed), and the drafts are accepted as long
-// as each equals the sample of the row before it (SampleOut::accepted). The tokens emitted are those samples, so
-// decoding with drafts emits the tokens decoding without them emits, greedy or sampled; the rows past the accepted
-// ones leave cache entries past the session's history, which the next step writes again before any row reads them.
+// A decode step takes R <= 16 rows, each a (session slot, position, token). A session's rows are consecutive and ascend one
+// position at a time; sessions have slots of their own. The step is one recorded CUDA graph per row count, queued one
+// ahead of the host: a row's token may be -1 - j, row j of the previous step's sample, which the GPU fills in.
+//
+// Prefill (prompt processing) runs positions [a, a + M) of one slot through the same layers, up to 8192 rows at a time
+// (Options::prefill_rows, 4096 as served). It leaves the cache the decode steps would have left, up to the order of sums.
+//
+// Drafts: the MTP layer has a cache of its own. Prefill fills it for the prompt; each decode step's draft pass 1 writes the
+// entry of every row (the token after it and the row's final hidden state). A session's chain starts at its last row (in a
+// verify step: its last accepted row) and drafts Batch::passes tokens; pass k > 1 runs on the MTP layer's own output.
+// A verify step (Batch::spec) feeds a session's token and its drafts as consecutive rows. Each row is sampled as in any
+// step, and drafts are accepted while each equals the sample of the row before it (SampleOut::accepted). The tokens given out are
+// those samples, so the text is the same with and without drafts. Rows past the accepted ones leave cache entries past
+// the session's end; the next step writes them again before any row reads them.
 #pragma once
 #include <cstdint>
 #include <memory>
@@ -107,26 +113,26 @@ struct Sink {
   virtual void logits(const int32_t* pos, int R, const float* full, bool mtp) {}  // [R][kVocab] f32
 };
 
-// The decode step's exact speed levers (docs/engine.md, "Closing the decode gap"): each changes how the step runs,
-// never what it computes (the same bits; glm_run's ab mode checks it). Options::tune, Model::set_tune.
+// The decode step's exact speed levers (docs/upstream/engine.md, "Closing the decode gap"): each changes how the step runs,
+// never what it computes (the same bits). Options::tune, Model::set_tune.
 enum Tune : uint32_t {
   kTuneNone = 0,
   kTuneRoute = 1u << 0,  // the routing inside the expert kernels (no route() launch)
   kTunePost = 1u << 1,   // the experts' down kernel posts its partials to the ring itself (the all-reduce: consumer half)
   kTuneIw = 1u << 2,     // full layers: the indexer's head weights in the x-projection's launch (attn's GemvIw)
-  // 1u << 3 was glm53's kTuneOproj (o_proj posting its FP8 partials, oproj.cu): FP8-only, removed; the bit is ignored
+  // 1u << 3 was the FP8 base engine's kTuneOproj (o_proj posting its FP8 partials, oproj.cu): FP8-only, removed; the bit is ignored
   kTuneOprojRemoved = 1u << 3,
   kTuneArRow = 1u << 4,  // the fused all-reduces with one block a row (comm::glm slices = 1)
   kTunePfGemm = 1u << 5,    // prefill: the projections as attn's gemm() (INT4 through a BF16 scratch), not 16-row GEMVs
   kTunePfRouter = 1u << 6,  // prefill: the BF16 router as attn's gemm_bf16(), not 16-row GEMV launches
   // prefill: a chunk's rows in Options::prefill_pieces pieces, each piece's collectives on a stream of their own
-  // while the next piece computes (prefill.cu, docs/engine.md "Prefill overlap")
+  // while the next piece computes (prefill.cu, docs/upstream/engine.md "Prefill overlap")
   kTunePfOverlap = 1u << 7,
   // prefill: sparse_attn's pipelined unsplit kernel (attn's k_attn_pf; off: k_attn at one split; the same bits)
   kTunePfAttn = 1u << 8,
   // decode: the BF16 shared expert inside the routed expert kernels (gx::SharedW::bgu, bd; its gate/up tasks in k_up,
-  // its down in k_down, ys written there), not two GEMV launches before them; the GEMVs' bits (docs/engine.md,
-  // "Tuning"). Needs kBF16T shared weights (the converter's form); row-major ones keep the GEMVs.
+  // its down in k_down, ys written there), not two GEMV launches before them; the GEMVs' bits (docs/upstream/engine.md,
+  // "Tuning"). Needs kBF16T shared weights. GLM-5.4's shared experts are NVFP4, so it has no effect here.
   kTuneShFused = 1u << 9,
   // decode: the routed gate/up kernel loads its next task's first blocks under the current task's epilogue
   // (gx::DecodeCfg::xpf; the same bits)
@@ -134,14 +140,14 @@ enum Tune : uint32_t {
   // NOT a speed lever and never in the default: it CHANGES OUTPUTS. The MoE layer's combine in transformers' order,
   // the engine's before 2026-10-14: the routed and the shared expert's partials all-reduced separately and
   // y = bf16(bf16(sum yr) + bf16(sum ys)) (comm::glm::allreduce2_add_norm; prefill two reduce-scatters, ops::add_rows
-  // with two inputs). Off (the contract, glm53 DESIGN decision 8): the shared expert's f32 partial joins the routed
+  // with two inputs). Off (the contract, docs/upstream/DESIGN.md): the shared expert's f32 partial joins the routed
   // experts' f32 sum after them (gx::DecodeCfg::ysum; prefill comm::reduce_scatter_rows_f32_sum2), one all-reduce,
-  // rounded once to bf16 (docs/engine.md § 9.1). Kept for the A/B against the golden data (glm_run --combine bf16).
+  // rounded once to bf16 (docs/upstream/engine.md § 9.1). Nothing here sets it.
   kTuneMoeBf16Combine = 1u << 11,
   // NOT a speed lever and never in the default: it CHANGES OUTPUTS. Every sublayer's residual add with the sum
   // rounded first, h = bf16(res + bf16(sum)), the engine's before 2026-10-14 (decode's add-norm collectives'
-  // round2, prefill's ops::add_rows round2). Off (the contract, decision 8): h = bf16(f32(res) + sum), one rounding
-  // (docs/engine.md § 9.1). With kTuneMoeBf16Combine also on: the outputs of the engine before 5087b2f bit for bit.
+  // round2, prefill's ops::add_rows round2). Off (the contract, the one-rounding rule): h = bf16(f32(res) + sum), one rounding
+  // (docs/upstream/engine.md § 9.1). With kTuneMoeBf16Combine also on: the outputs of the engine before 5087b2f bit for bit.
   kTuneResRound2 = 1u << 12,
   kTuneOutputBits = kTuneMoeBf16Combine | kTuneResRound2,  // the output-changing bits
   kTuneDefault =
@@ -157,9 +163,9 @@ struct Options {
   // Positions from one slot's caches to the next (0: max_ctx, a whole cache a slot). With page < max_ctx the caches
   // are a pool of `slots` pages (at most kMaxPages) of `page` positions: a session in slot s runs on into pages
   // s + 1, s + 2, ... as far as its positions go (position p of slot s is pool position s * page + p), so a server
-  // gives each session a run of pages of its own (engine/server, docs/serving.md).
+  // gives each session a run of pages of its own (engine/server, docs/upstream/serving.md).
   int page = 0;
-  bool fp8_index_keys = false;  // not with the split indexer  // the indexer keys as e4m3 + a scale (132 B), not BF16 (docs/attention.md)
+  bool fp8_index_keys = false;  // must stay false: the split indexer has BF16 keys only. The indexer keys as e4m3 + a scale (132 B), not BF16 (docs/upstream/attention.md)
   bool graphs = true;    // replay steps as one CUDA graph per row count (eager steps: flags, profile)
   bool pdl = true;       // programmatic dependent launch between the step's kernels
   bool l2pf = true;      // the paced L2 prefetch of the next weights during collectives and attention
@@ -170,12 +176,12 @@ struct Options {
   int prefill_pieces = 2;   // kTunePfOverlap: pieces a chunk (1-8), each of a multiple of 64 rows (2: measured best)
   int prefill_min_piece = 512;  // kTunePfOverlap: rows of a piece at least (chunks of fewer than twice that: one piece)
   int prefill_comm_blocks = 2;  // kTunePfOverlap: blocks of the overlapped reduce-scatters and all-gathers (1-16; more take the GPU from the compute)
-  // the decode expert kernels' up variant (gx::DecodeCfg::up): 0, the default (glm53 decision 11's K order), or
-  // gx::kUpPrefillOrder (6): decode = prefill bit for bit (glm_run check's strong form; experts.md § 8.1)
+  // the decode expert kernels' up variant (gx::DecodeCfg::up): 0, the default (docs/upstream/DESIGN.md's K order), or
+  // gx::kUpPrefillOrder (6): decode = prefill bit for bit (docs/upstream/experts.md § 8.1)
   int moe_up = 0;
   int attn_splits = 0;   // sparse attention's split-K at decode (0: 16 up to 2 rows, 8 above)
   size_t index_scratch = 512ull << 20;  // the prefill indexer's score scratch, bytes
-  // diagnostics (docs/engine.md § 11): prefill writes layer dump_ops_layer's intermediate tensors, every rank its own,
+  // diagnostics (docs/upstream/engine.md § 11): prefill writes layer dump_ops_layer's intermediate tensors, every rank its own,
   // as raw files dump_ops_dir/r<rank>.<name>.bin (one chunk of one piece only; reads, never changes, a value)
   int dump_ops_layer = -1;
   std::string dump_ops_dir;
@@ -240,7 +246,7 @@ class Model {
   void mtp_forced(int slot, int pos0, int R, const int32_t* next, const uint16_t* hid, int passes, int32_t* draft1,
                   int32_t* chain, Sink* sink = nullptr);
 
-  // ---- serving (engine/server, docs/serving.md) ----
+  // ---- serving (engine/server, docs/upstream/serving.md) ----
   // Rank 0's control word: every step's sampler reads it when it runs and hands it to every rank (SampleOut::ctl),
   // so that a decode loop running ahead of the host stops after the same step on all ranks (a cancel, a pause).
   void set_ctl(uint32_t v);
@@ -294,9 +300,9 @@ class Model {
     bool quit = false;                       // the collectives' windows end when the collective has arrived
   };
   void set_windows(const Windows& w);
-  // Set the speed levers (Tune bits; each set's captured graphs are kept).
+  // Set the speed levers (Tune bits; each set's captured graphs are kept). Test programs only.
   void set_tune(uint32_t bits);
-  // Replay steps as CUDA graphs or run them eager (Options::graphs; the same bits: run.sh check, refhash).
+  // Replay steps as CUDA graphs or run them eager (Options::graphs; the same bits).
   void set_graphs(bool on);
 
   struct Impl;

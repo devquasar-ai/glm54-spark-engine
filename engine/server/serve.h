@@ -1,6 +1,8 @@
-// Rank 0 as a server (docs/serving.md, docs/protocol.md version 2): the front-end's Unix socket, sessions that keep
-// their caches across requests with exact prefix reuse, the paged cache pool and its disk tier, kept sessions
-// across a planned stop; every model call mirrored on the other ranks by a command (cmd.h).
+// Rank 0 as a server: the front end's socket, the sessions and their caches, and the scheduler that decides what the next step does.
+// A request whose prompt starts with a session's text continues that session, so only the new part is computed. Idle sessions stay in the
+// cache pool, then on the SSD, and are dropped last, the least recently used first (evict.h).
+// Everything here runs on rank 0 alone; whatever touches the model or the ring is sent to the other ranks first (cmd.h).
+// The wire format is in protocol.h; the upstream engine's description in docs/upstream/serving.md.
 #pragma once
 #include <cstddef>
 #include <string>
@@ -18,8 +20,8 @@ struct ServeOptions {
   std::string image_dir;       // the front-end's encoded images (image.h); "": requests with images are refused
   int max_ctx = 65536;         // positions a session may reach (prompt + output), at most
   int chunk = 8192;            // rows a prefill command (the model chunks within it by Options::prefill_rows)
-  int slots = 4;               // sessions decoding together, a row each per step (B2), at most kMaxSess
-  int slice = 64;              // time-slicing (B1): while more requests decode than `slots`, turns of this many tokens
+  int slots = 4;               // sessions decoding together, a row each per step, at most kMaxSess
+  int slice = 64;              // time-slicing: while more requests decode than `slots`, turns of this many tokens
   int grow = 1024;             // positions a session's pages are given beyond what it needs now (fewer moves)
   // Kept sessions: a planned stop (SIGTERM) spills the sessions in the pool to the disk tier, the most recently
   // used first, up to keep_bytes (0: nothing kept), and writes their histories to keep_index; the next start

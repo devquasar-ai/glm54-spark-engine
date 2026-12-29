@@ -73,7 +73,7 @@ void local_top1(const float* logits, int R, int vocab0, comm::glm::Cand* out, cu
 void publish(SampleOut* outs, const StepIn* in, const int32_t* draft, const float* lead, const int32_t* acc, int ndraft, int nsess,
              cudaStream_t s, bool pdl);
 
-// Prefill's sublayer ends on a reduce-scattered quarter: h = bf16(res + a), one rounding (decision 8; round2:
+// Prefill's sublayer ends on a reduce-scattered quarter: h = bf16(res + a), one rounding (round2:
 // bf16(res + bf16(a)), the double rounding), or with b (the old MoE combine), h = bf16(res + bf16(bf16(a) + bf16(b)))
 // (the experts' finalize); n elements; h may be res.
 void add_rows(const uint16_t* res, const float* a, const float* b, size_t n, uint16_t* h, cudaStream_t s,
@@ -87,7 +87,7 @@ void iota(int32_t* pos, int32_t* slot, int p0, int sl, int n, cudaStream_t s);
 void copy_rows(const uint16_t* in, size_t ldi, uint16_t* out, size_t ldo, int n, int cols, cudaStream_t s);
 
 // The sampling of rows [0, in->rows) of this rank's f32 logits [R][38720] (global ids from vocab0, ids >= kVocabUsed
-// masked), fused with its collective (the DeepSeek engine's sampler): greedy (ties to the lowest id), Gumbel-max
+// masked), fused with its collective (the upstream DeepSeek engine's sampler): greedy (ties to the lowest id), Gumbel-max
 // (temperature only) or temperature -> top-k -> top-p over the ranks' candidates' union, each row by its session's
 // parameters; the same token on every rank. Out: outs[in->step % kOutSlots] (seq written last when publish, else
 // left to ops::publish) and the tokens in fb.

@@ -1,13 +1,10 @@
-"""The converter's input: AikidoSec/altar-1's local safetensors shards (revision 5d591cd9...), read with plain
-preadv into numpy (no torch): BF16 as uint16 bit patterns, F32, I32 (the INT4 parts), I64 (`weight_shape`). Every
-read computes the SHA-256 of the bytes as read and drops its pages from the page cache (the box serves production;
-nothing here should grow the cache by the ~305 GiB a conversion reads).
+"""Reads the source checkpoint's safetensors shards for the converter (glm54.py): plain preadv into numpy, no torch. BF16 comes
+as uint16 bit patterns, F8_E4M3 as uint8. Read pages are dropped from the page cache, so a conversion does not push other
+programs' memory out.
 
-A shard is used only once its whole-file SHA-256 equals the Hub's LFS SHA-256 in the manifest (`--manifest`
-manifest.tsv: name, sha256, bytes; `--hashes` a `sha256sum` output over the shards, made on the box): the
-checkpoint refuses to read any tensor of an unverified shard. For --plan, a shard may be absent if its header
-prefix is present as NAME.hdr (tools/tally.py's header files): its tensors are then known but cannot be read.
-The shards, index and manifest are untrusted data: parsed as JSON and bytes, never executed (python -I)."""
+Checking the shards is optional: with a manifest (name, sha256, bytes) and measured hashes, a shard whose hash differs is refused.
+A shard may be given as its header only (NAME.hdr): enough for --plan, its tensors cannot be read.
+The checkpoint is untrusted data: parsed as JSON and bytes, never executed (run Python with -I)."""
 import hashlib, json, os, struct
 
 import numpy as np

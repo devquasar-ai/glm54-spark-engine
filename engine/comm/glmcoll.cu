@@ -1,4 +1,4 @@
-// GLM-5.3's collectives (glmcoll.h), from the ring_dev.cuh halves.
+// The model's ring exchanges (glmcoll.h), from the ring_dev.cuh halves.
 #include "comm/glmcoll.h"
 #include "comm/collectives.h"
 #include "comm/ring_dev.cuh"
@@ -154,7 +154,7 @@ __global__ void __launch_bounds__(512) k_allreduce_hidden(DevChannel ch, const f
       *reinterpret_cast<uint4*>(out_bf16 + (size_t)row * kDim + c0) = make_uint4(q[0], q[1], q[2], q[3]);
     }
   } else {
-    // h = bf16(res + sum), one rounding (decision 8; r2: bf16(res + bf16(sum)), the double rounding before it)
+    // h = bf16(res + sum), one rounding (r2: bf16(res + bf16(sum)), the double rounding before it)
     float h[8];
     if (item) {
       const uint32_t rw[4] = {rv.x, rv.y, rv.z, rv.w};
@@ -316,7 +316,7 @@ template <bool kNorm, bool kTwo = false, bool kPosted = false>
 void launch_ar(const DevChannel& ch, const float* part, int R, float* out_f32, uint16_t* out_bf16, const uint16_t* res,
                uint16_t* res_out, const uint16_t* w, float eps, uint16_t* xn, cudaStream_t st, bool pdl, int S,
                const float* part2 = nullptr, bool r2 = false) {
-  if (S == 0) S = 8;  // measured best or equal at 1-16 rows (docs/ring.md)
+  if (S == 0) S = 8;  // measured best or equal at 1-16 rows (engine/comm/ring.h)
   if constexpr (kNorm) {
     if (S == 1) {  // one block a row
       if (R < 1 || R > kMaxRows || (size_t)R * kHiddenF32Row * (kTwo ? 2 : 1) > ch.cap)

@@ -1,4 +1,4 @@
-// Files that outlive the engine and hold what conversations left behind (kept sessions, docs/engine.md):
+// Files that outlive the engine and hold what conversations left behind (kept sessions, docs/upstream/engine.md):
 // mode 0600 in a directory of mode 0700, both ours; written under a temporary name, synced, then
 // renamed into place (and the directory synced), so that a reader finds the whole file or none.
 #pragma once

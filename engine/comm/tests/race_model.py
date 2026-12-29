@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A model check of the pipelined ring kernels' send-buffer reuse inside their grid (comm/collectives.cu,
-kernels/prefill.cu), from the audit in docs/ring.md's send-buffer race section. Every block runs the
+kernels/prefill.cu), from the audit in engine/comm/ring.h's send-buffer race section. Every block runs the
 same op list; post(s) counts the block in, and wait(s) (wait_all or wait_posted) passes once every
 block has counted in. A read R of a slot's old data by block B and a later write W of that slot by
 block A are ordered iff R precedes B's post(s) and W follows A's wait(s) for some s (same block: a

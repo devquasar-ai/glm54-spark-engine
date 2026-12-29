@@ -1,8 +1,11 @@
-// Rank 0's commands to every rank (docs/serving.md): what the server (serve.cpp) tells the other ranks, and the
-// parts every rank runs alike: prefill chunks, the decode loop over 1..16 sessions (plain, or speculative with the
-// MTP layer's drafts: spec_loop), the cache pool's moves, the disk tier's spills and reads, a planned stop's kept
-// sessions. The DeepSeek engine's cmd.h re-specialised: no window snapshots, no Engram; a session is a run of pages
-// of the paged cache (Options::page).
+// How the four ranks stay in step. Rank 0 runs the server (serve.cpp) and sends a Cmd before everything it does; ranks 1-3 sit in
+// follow() and do the same work. Below are the commands and the parts every rank runs alike: prefill chunks, the decode loops for
+// 1-16 sessions (batch_loop: plain; spec_loop: with drafts), moving sessions within the cache pool, and to and from the SSD.
+//
+// To add a command: an entry in kCmd*, its payload sent with bcast_payload in the same order on both sides, the work in follow() for
+// ranks 1-3 and in serve.cpp for rank 0. Both must make exactly the same model and ring calls.
+//
+// A session's cache is a run of pages of the pool (Options::page positions each).
 #pragma once
 #include <atomic>
 #include <cstdint>
@@ -73,11 +76,12 @@ void bcast_payload(comm::Ring& ring, void* data, size_t nbytes, int rank);
 void apply_ops(model::Model& m, const Cmd& c);
 
 // A spill or a read of one session on this rank: positions [0, positions) of `slot` and its disk pages, a page of
-// the pool (Options::page positions) to a page of the file.
-void spill(model::Model& m, Disk& d, int slot, int positions, const std::vector<int32_t>& pages);
-void unspill(model::Model& m, Disk& d, int slot, int positions, const std::vector<int32_t>& pages);
+// the pool (Options::page positions) to a page of the file. Every rank calls it for the same session. True only when
+// it worked on all four: a quarter of a session is of no use, so on false rank 0 forgets the session.
+bool spill(model::Model& m, comm::Ring& ring, Disk& d, int slot, int positions, const std::vector<int32_t>& pages);
+bool unspill(model::Model& m, comm::Ring& ring, Disk& d, int slot, int positions, const std::vector<int32_t>& pages);
 
-// The decode loop (docs/serving.md; the DeepSeek engine's batch_loop, B1/B2): entries decoding together, each in
+// The decode loop (docs/upstream/serving.md; the upstream DeepSeek engine's batch_loop): entries decoding together, each in
 // its own slot with its own stop ids and sampling, one row each per step (Model::launch). Entry k's step j feeds
 // tok_j at pos0 + j (tok_0 = token) and samples tok_{j+1}; the next step is queued before a step ends, with its
 // tokens left to the device, and an entry that ends keeps its row in the step already queued, which only adds the
@@ -125,7 +129,7 @@ using OnBatch = std::function<void(int k, const model::SampleOut& o, int row)>; 
 std::vector<BatchEnd> batch_loop(model::Model& m, const std::vector<BatchEntry>& e, Watchdog& wd, const OnBatch& on,
                                  std::vector<double>* step_t = nullptr);
 
-// Speculative decoding (docs/serving.md, "Drafts"; docs/engine.md): the same entries, ends and callbacks, but one
+// Speculative decoding (docs/upstream/serving.md, "Drafts"; docs/upstream/engine.md): the same entries, ends and callbacks, but one
 // verify step at a time (Batch::spec): entry k feeds tok_0 and the k_j drafts its gate chooses (SpecGate over
 // cost) as consecutive rows, and emits the samples of its rows up to the first draft that differs from the sample
 // before it (the accepted ones and the bonus), so the tokens are batch_loop's, bit for bit. The step drafts the

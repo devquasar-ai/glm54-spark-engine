@@ -1,11 +1,11 @@
-//! Frames of the front-end ↔ rank-0 protocol (docs/protocol.md, engine/common/frontend_protocol.h).
+//! Frames of the front-end ↔ rank-0 protocol (docs/upstream/protocol.md, engine/server/protocol.h).
 //! An 8-byte header `{u32 size; u16 type; u16 reserved}`, then `size` payload bytes: a fixed
 //! little-endian struct followed by arrays.
 
 use tokio::io::{AsyncRead, AsyncReadExt};
 
 /// 2: the GLM-5.3 configuration. The frames are ds41f's version 1 unchanged; what changed is their
-/// meaning (docs/protocol.md): HELLO's `vocab_size` is the count of ids the engine may sample (154856;
+/// meaning (docs/upstream/protocol.md): HELLO's `vocab_size` is the count of ids the engine may sample (154856;
 /// it masks the head's padding rows above), `eos_id` is one of the three stop ids, and every SUBMIT
 /// names all three in `stop_ids`. The bump keeps a DeepSeek engine and a GLM front-end apart.
 /// GLM-5.4 (the same vocabulary and stop ids) speaks it unchanged, on a default socket of its own.

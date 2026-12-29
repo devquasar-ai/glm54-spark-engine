@@ -12,7 +12,7 @@ constexpr int kThreads = 1024;  // one 16-byte chunk per thread up to 16 KiB in 
 // Test only: compiled into ring_test's copy of this library (glm53_comm_test) and out of every other build. One
 // block of a pipelined reduce-scatter, all-to-all or multi-buffer all-gather stalls for ns after posting piece
 // i + 1 and before reading piece i, at i = `piece` (or npieces - 4 if negative: the last piece whose send buffer
-// the short last piece reuses). That holds open the window wait_posted closes (docs/ring.md, the pipelined
+// the short last piece reuses). That holds open the window wait_posted closes (engine/comm/ring.h, the pipelined
 // reduce-scatters' race); the all-gather needs no wait, as each unit of its send buffer has one thread.
 struct TestStall {
   uint32_t ns;

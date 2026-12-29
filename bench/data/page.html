@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Harbour log</title>
+<style>
+  :root { --ink: #16323f; --paper: #f7f4ec; --line: #b9c7c9; }
+  body { margin: 0 auto; max-width: 46rem; padding: 2rem; color: var(--ink); background: var(--paper); font: 16px/1.5 Georgia, serif; }
+  h1 { font-size: 1.9rem; margin: 0 0 .3rem; }
+  table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; }
+  th, td { text-align: left; padding: .45rem .6rem; border-bottom: 1px solid var(--line); }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .late { color: #a3361f; font-weight: bold; }
+  button { font: inherit; padding: .3rem .8rem; border: 1px solid var(--ink); background: none; cursor: pointer; }
+</style>
+</head>
+<body>
+<h1>Harbour log</h1>
+<p>Arrivals and departures of the north pier. Times are local.</p>
+<label>Show only <select id="kind"><option value="">all</option><option>ferry</option><option>trawler</option><option>yacht</option></select></label>
+<button id="sort">Sort by length</button>
+<table>
+  <thead><tr><th>Ship</th><th>Kind</th><th>Length, m</th><th>Due</th><th>State</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<p id="sum"></p>
+<script>
+const ships = [
+  { name: "Aurelia", kind: "ferry", length: 118.4, due: "06:40", late: 0 },
+  { name: "Brisa", kind: "yacht", length: 14.2, due: "07:15", late: 35 },
+  { name: "Corvina", kind: "trawler", length: 27.9, due: "07:50", late: 0 },
+  { name: "Dagny", kind: "ferry", length: 96.0, due: "08:05", late: 12 },
+  { name: "Estrid", kind: "trawler", length: 31.6, due: "09:30", late: 0 },
+  { name: "Fulmar", kind: "yacht", length: 18.8, due: "10:10", late: 0 },
+];
+let longest = false;
+function draw() {
+  const kind = document.getElementById("kind").value;
+  const list = ships.filter(s => !kind || s.kind === kind);
+  if (longest) list.sort((a, b) => b.length - a.length);
+  document.getElementById("rows").innerHTML = list.map(s =>
+    `<tr><td>${s.name}</td><td>${s.kind}</td><td class="num">${s.length.toFixed(1)}</td><td>${s.due}</td>` +
+    `<td class="${s.late ? "late" : ""}">${s.late ? s.late + " min late" : "on time"}</td></tr>`).join("");
+  const total = list.reduce((n, s) => n + s.length, 0);
+  document.getElementById("sum").textContent = `${list.length} ships, ${total.toFixed(1)} m of pier needed`;
+}
+document.getElementById("kind").addEventListener("change", draw);
+document.getElementById("sort").addEventListener("click", () => { longest = !longest; draw(); });
+draw();
+</script>
+</body>
+</html>

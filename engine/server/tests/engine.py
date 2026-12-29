@@ -1,4 +1,4 @@
-"""A client of rank 0's socket (docs/protocol.md, version 2), for the server's tests: submit, collect, cancel,
+"""A client of rank 0's socket (docs/upstream/protocol.md, version 2), for the server's tests: submit, collect, cancel,
 release; several requests in flight on one connection (the engine takes one front-end at a time)."""
 import socket
 import struct

@@ -1,7 +1,8 @@
 //! The gate in front of the engine. A request passes while the engine is connected and the ring is
 //! not lent; otherwise it waits, up to the hold limit, and is then answered 503 with Retry-After.
 //!
-//! service.sh lends the ring to a development job through the admin socket (docs/engine.md, "Launch
+//! This is for lending the four Sparks to another job without failing requests; tools/glm54.sh does not use it. The
+//! upstream service script lends the ring to a development job through the admin socket (docs/upstream/engine.md, "Launch
 //! and stop"): `hold IDLE_S` succeeds only when no request is in flight or waiting and none has come
 //! for IDLE_S seconds, and from then on requests wait here; the engine stops, the job runs, and
 //! `release` once the ring is back lets them through as soon as the engine is connected again. A

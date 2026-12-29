@@ -1,4 +1,4 @@
-// The MTP layer (78) in the decode step: its draft passes (docs/engine.md, "Drafts"; model.md § 3).
+// The MTP layer (78) in the decode step: its draft passes (docs/upstream/engine.md, "Drafts"; docs/upstream/model.md § 3).
 // Pass 1, every row r of the step (position p, the token t after it, the main model's final hidden h_p after
 // model.norm): x = eh_proj([enorm(embed(t)) | hnorm(h_p)]) (the embedding zeroed at position 0), then decoder layer
 // 78 (its own cache, its own indexer, its MoE). It writes the MTP cache entry of position p, the one later passes

@@ -1,6 +1,9 @@
-// GLM-5.3 at TP=4: the runner's constants and layer roles (docs/engine.md). The kernels' shapes are attn/attn.h's
-// and experts/experts.h's; this adds what only the runner needs: the layer roles, the MTP layer, the vocabulary
-// the sampler may choose from, the stop ids, the step's row and session limits.
+// GLM-5.4 split over four Sparks: the constants and layer roles that the forward pass needs. The kernels' shapes are in
+// attn/attn.h and experts/experts.h; here are the layers that run twice, the MTP layer, the vocabulary the sampler may choose
+// from, the stop ids, and the limits on rows and sessions a step.
+//
+// "Layer" is a layer of weights (0-77, 78: MTP). "Pass" is one run through a layer (0-105): layers 26-53 have two passes, each with a
+// KV cache of its own. Mixing the two up is the easiest mistake to make in this code: weights are indexed by layer, caches by pass.
 #pragma once
 #include <cstdint>
 
@@ -38,7 +41,7 @@ inline constexpr int kEmbRow = kDim * 2;      // 12,288 B: one embedding row
 inline constexpr int kEhRows = kDim / kTP;    // 1536: a rank's rows of the MTP's eh_proj
 inline constexpr int kEhK = 2 * kDim;         // 12,288: its input, [enorm(e) | hnorm(h)]
 
-// The vocabulary: the head has 154,880 rows, the tokenizer uses 0..154,855 (docs/protocol.md, version 2): ids
+// The vocabulary: the head has 154,880 rows, the tokenizer uses 0..154,855 (docs/upstream/protocol.md, version 2): ids
 // from kVocabUsed on are masked before sampling. The stop ids end a generation (generation_config.json).
 inline constexpr int kVocabUsed = 154856;
 inline constexpr int32_t kStopIds[3] = {154820, 154827, 154829};

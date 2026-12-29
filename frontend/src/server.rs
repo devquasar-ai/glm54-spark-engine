@@ -206,7 +206,7 @@ async fn models(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
     }
     let max_len = app.engine.info().map(|i| i.max_context);
     let body = json!({"object": "list", "data": [{
-        "id": app.cfg.model_name, "object": "model", "created": 0, "owned_by": "dsgb10",
+        "id": app.cfg.model_name, "object": "model", "created": 0, "owned_by": "glm54-spark-engine",
         "root": app.cfg.model_name, "max_model_len": max_len}]});
     (StatusCode::OK, [("content-type", "application/json")], body.to_string()).into_response()
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sessions decoding together (docs/serving.md, B1/B2): N requests in flight at once on one connection give, each,
+"""Sessions decoding together (docs/upstream/serving.md): N requests in flight at once on one connection give, each,
 the tokens it gives alone (greedy and seeded sampling), whether they share steps (up to --slots a step) or take
 turns (more requests than slots, turns of --slice tokens); a request arriving mid-decode pauses the others for its
 prefill and they go on unchanged.

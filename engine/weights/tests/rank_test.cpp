@@ -1,13 +1,9 @@
-// glw_rank_test (the DeepSeek engine's dsw_rank_test, for .glw): the loader refuses another rank's weight file (glw::rank_mismatch; WeightFile(path, rank,
-// world), which the engine constructs with its own rank). Host only: WeightFile's constructor reads the
-// header and TOC and makes no CUDA call, so no device is needed (CUDA_VISIBLE_DEVICES= makes sure).
-//   glw_rank_test [DIR]        rank_mismatch on headers; then a small synthetic file per rank in DIR
-//                              (default .; read with O_DIRECT, so not on tmpfs): each opened as its own
-//                              rank, refused as the three others with the file and both ranks in the
-//                              message, and opened as any rank with no rank given (no check)
-//   glw_rank_test --file F R   a real rank file: opened as rank R of 4, refused as the three others
-//   glw_rank_test --make F R   writes a synthetic file that says rank R of 4 (for the engine's own refusal
-//                              on the ring: the engine's --weights F)
+// glw_rank_test: the loader refuses another rank's weight file. Host only: the constructor reads the header and the table and makes
+// no CUDA call.
+//   glw_rank_test [DIR]        small synthetic files in DIR (default .; read with O_DIRECT, so not on tmpfs): each opened as its own
+//                              rank, refused as the three others, and opened when no rank is given
+//   glw_rank_test --file F R   a real rank file: opened as rank R of 4, refused as the others
+//   glw_rank_test --make F R   writes a synthetic file that says rank R of 4
 // Exit 0 when every check passes.
 #include <sys/wait.h>
 #include <unistd.h>

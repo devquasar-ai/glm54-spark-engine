@@ -2,7 +2,7 @@
 //! rendered by transformers' sandboxed Jinja with `trim_blocks` and `lstrip_blocks`), text only, and the
 //! parser for the model's output.
 //!
-//! GLM-5.4's template differs from GLM-5.3's in its media parts (image and video placeholders instead of a text
+//! GLM-5.4's template differs from the base engine's in its media parts (image and video placeholders instead of a text
 //! reminder) and in how it decides whether tool results can be put in the calls' order (the same order).
 //!
 //! Messages stay as JSON values (OpenAI chat format, as the template receives them) and every
@@ -343,8 +343,8 @@ fn render_tool_block(block: &[Value], calls: Option<&[Value]>, o: &RenderOptions
         let ok = |id: String| -> Result<bool, EncodeError> {
             Ok(!id.is_empty() && !has_dup_tool_result_id(block, &id)? && tc_exists(&id))
         };
-        // altar-1's check has no `break`: every result and every call is looked at even after
-        // can_sort is false (GLM-5.3's stops at the first), so the first error a malformed block
+        // the INT4 base model's check has no `break`: every result and every call is looked at even after
+        // can_sort is false (the base engine's stops at the first), so the first error a malformed block
         // raises is the template's
         for m in block {
             if is_list_of_outputs(m)? {

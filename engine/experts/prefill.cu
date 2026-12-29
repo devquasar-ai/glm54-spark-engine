@@ -1,9 +1,9 @@
-// The prefill expert GEMMs (docs/experts.md, "Prefill"): a chunk's picks bucketed by expert, gate/up and down
+// The prefill expert GEMMs (docs/upstream/experts.md, "Prefill"): a chunk's picks bucketed by expert, gate/up and down
 // as grouped GEMMs on the bf16 tensor cores (m16n8k16, f32 accumulate), the weights dequantised into shared
 // memory in the B-fragment order of the decode kernels (the same decode functions F::dec, so the same bf16
 // values: INT4 dequantised by the contract's rule, BF16 copied), each pick's down output kept in f32 and
 // combined per row in expert-id order with the decode step's arithmetic: so a row's result equals the decode
-// path's up to the order of the K sums. A fused FP8 shared expert (GLM-5.3's; altar-1 has none) as a dense FP8
+// path's up to the order of the K sums. A fused FP8 shared expert (the base engine's; the INT4 base model has none) as a dense FP8
 // GEMM over the chunk. Every routed kernel is templated on the layer's format F (formats.cuh); a raw block is
 // F::kBK k, KS = F::kBK / 64 k-steps (8 INT4/NVFP4, 2 BF16), and the prefetch runs a group of KS k-steps ahead.
 //
@@ -386,7 +386,7 @@ __global__ void __launch_bounds__(256, 1) k_pup(PArgs a) {
 // handed over with named barriers: full[s] (producers arrive, consumers wait), empty[s] (the reverse).
 constexpr int kWsS = 3;
 // registers a thread by role (setmaxnreg; 256 x P + 256 x C = 64K), 0: both 128 (the default). 120 / 136 was
-// measured (docs/experts.md, 2026-10-14): the MMA warps already fit in 120, the producers need 128.
+// measured (docs/upstream/experts.md, 2026-10-14): the MMA warps already fit in 120, the producers need 128.
 constexpr int kWsRegP = 0, kWsRegC = 0;
 constexpr int kWsSmem = kWsS * (kStageA + kStageB);  // 96 KB
 constexpr int kWsSSh = 4;  // the shared expert's: 64-row A stages
@@ -843,7 +843,7 @@ __global__ void __launch_bounds__(256, 1) k_pdown_c(PArgs a) {
 
 // ---- the fused FP8 shared expert's down --------------------------------------------------------------------------
 // CTA: 32 MT rows of the chunk x 128 outputs (16 strips) of the pass; K = 512, 8 k-steps; raw weights loaded
-// once; scaled per unit into ys. (SH is always true: GLM-5.3's routed form of this kernel is not used.)
+// once; scaled per unit into ys. (SH is always true: the base engine's routed form of this kernel is not used.)
 template <bool SH, int MT>
 __global__ void __launch_bounds__(256, 1) k_pdown(PArgs a) {
   static_assert(SH, "k_pdown: the shared expert only");

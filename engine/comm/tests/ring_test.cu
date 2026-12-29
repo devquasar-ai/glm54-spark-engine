@@ -1,7 +1,7 @@
-// Ring collectives across the four boxes: correctness, payload integrity, latency. The DeepSeek engine's
+// Ring collectives across the four boxes: correctness, payload integrity, latency. The upstream DeepSeek engine's
 // ring_test, with GLM's sizes in the latency table and decode-step graph and its row all-gather in the race
 // test; GLM's own collectives are coll_tests'.
-// Every rank runs the same command (engine/comm/run4.sh does that); rank 0's output is the report.
+// Every rank runs the same command (tools/run54.sh does that); rank 0's output is the report.
 // usage: ring_test [--fleet FILE] [--rank r] [--cap bytes] [--integrity N] [--graph-steps N] [tests...]
 //        [--bulk-max bytes] [--bulk-blocks n] [--trace n] [--split-from bytes] [--relay-domain d] [--mode proxy|none]
 //        [--rs-slow-pct p] [--race-us us]
@@ -887,10 +887,10 @@ void print_trace(Ring& ring, int n) {
 
 // ------------------------------------------------------------------ race
 
-// The pipelined kernels' send-buffer race (docs/ring.md, the pipelined reduce-scatters' race). Block 1 of the
+// The pipelined kernels' send-buffer race (engine/comm/ring.h, the pipelined reduce-scatters' race). Block 1 of the
 // kernel stalls (comm::test_stall, ring_test's build only) after posting piece i + 1 and before reducing piece i,
 // at the last i whose send buffer the short last piece reuses. The other blocks run on; without wait_posted their
-// copy of that piece lands on units block 1 has yet to read. The DeepSeek engine's shapes (kept: the same
+// copy of that piece lands on units block 1 has yet to read. The upstream DeepSeek engine's shapes (kept: the same
 // kernels), scaled to --cap, and GLM's row all-gather (bf16 logits rows of 77,440 B, 4 chunks): the MoE's rows
 // reduce-scatter (fp32, 1280 columns of 5120-wide rows from column 1280, 8 blocks of 1024 threads) with 4 pieces,
 // the last short, as a 3,100-row prefill chunk's (776 rows at the engine's 4 MiB cap), and with 5; attention's
@@ -1119,7 +1119,7 @@ int test_race(Ring& ring, cudaStream_t st, uint32_t stall_us) {
 
 int main(int argc, char** argv) {
   comm::Options o;
-  o.bootstrap_timeout_s = 120;  // run4.sh starts all ranks within seconds
+  o.bootstrap_timeout_s = 120;  // tools/run54.sh starts all ranks within seconds
   long integrity_n = 1000000;
   int graph_steps = 500, bulk_blocks = 16;
   uint32_t race_us = 2000;

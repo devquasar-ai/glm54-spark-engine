@@ -1,5 +1,5 @@
-// The fleet file (ring_config.h): KEY=value lines and # comments, read as engine/server/fleet.sh reads
-// them for the scripts. Unknown keys, repeated keys and anything else are errors, so that a typo cannot
+// The fleet file (ring_config.h): KEY=value lines and # comments, the form a shell script could read
+// too. Unknown keys, repeated keys and anything else are errors, so that a typo cannot
 // leave a value at a default.
 #include <unistd.h>
 
@@ -26,7 +26,7 @@ bool value_char(char c) {
 }
 bool blank(char c) { return c == ' ' || c == '\t'; }
 
-// fleet.conf beside this executable: where run4.sh and service.sh install the fleet file
+// fleet.conf beside this executable: where tools/install.sh puts the fleet file
 std::string default_file() {
   char buf[PATH_MAX];
   const ssize_t n = readlink("/proc/self/exe", buf, sizeof buf - 1);
@@ -39,8 +39,7 @@ std::string default_file() {
 Fleet read_fleet(const std::string& file) {
   std::ifstream in(file);
   if (!in)
-    die("comm: cannot read the fleet file %s (--fleet FILE; engine/comm/run4.sh installs FLEET beside its "
-        "binaries as fleet.conf; the default is ds41f-4xgx10-switchless/fleet/homelab.conf)",
+    die("comm: cannot read the fleet file %s (--fleet FILE; fleet/example.conf explains the format)",
         file.c_str());
   Fleet F;
   F.file = file;

@@ -1,11 +1,11 @@
-//! Session matching for exact prefix reuse (docs/protocol.md, "Sessions and exact prefix reuse").
+//! Session matching for exact prefix reuse (docs/upstream/protocol.md, "Sessions and exact prefix reuse").
 //!
 //! Clients do not name their conversation, so a request is matched by text: the session whose text
 //! (prompt plus generated output) shares the longest prefix with the new prompt. The shared part is
 //! sent as that session's own token ids, which is what is in the engine's KV state; the rest is
 //! tokenised on its own from a cut next to an added token, where tokenisation restarts anyway.
 //!
-//! The table outlives a stop (`save`, `load`; docs/engine.md, "Kept sessions"): the engine keeps its
+//! The table outlives a stop (`save`, `load`; docs/upstream/engine.md, "Kept sessions"): the engine keeps its
 //! sessions across a planned stop, and the table is what finds them again. It holds the conversations'
 //! text, so its file is ours alone: mode 0600 in a directory of mode 0700, written whole or not at all.
 
@@ -20,7 +20,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// Bytes of shared text below which a match is not worth a session (a BOS and a few tokens).
 const MIN_SHARED: usize = 64;
 /// A request continues a session in place when the shared text reaches this close to the end of
-/// the session's prompt; the encoding may rewrite the tail of the prompt (DeepSeek's rewrote `<think>` as `</think>`; GLM-5.3's and altar-1's do not).
+/// the session's prompt; the encoding may rewrite the tail of the prompt (DeepSeek's rewrote `<think>` as `</think>`; the base engine's and the INT4 base model's do not).
 const PROMPT_SLACK: usize = 16;
 /// An idle session is also taken over, not forked, when that costs it at most this many tokens at its end and at most
 /// 1/TAKE_SHARE of what is shared. An agent's checks each send the last one's prompt with another end: forks would leave a

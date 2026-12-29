@@ -75,25 +75,37 @@ void apply_ops(model::Model& m, const Cmd& c) {
   }
 }
 
-void spill(model::Model& m, Disk& d, int slot, int positions, const std::vector<int32_t>& pages) {
+// Whether every rank's part worked. All four must call it, also a rank whose own part failed.
+static bool on_all_ranks(comm::Ring& ring, bool ok) {
+  const int32_t mine = ok;
+  int32_t all[model::kRanks];
+  ring.allgather_host(&mine, all, sizeof mine);
+  return std::all_of(all, all + model::kRanks, [](int32_t x) { return x != 0; });
+}
+
+bool spill(model::Model& m, comm::Ring& ring, Disk& d, int slot, int positions, const std::vector<int32_t>& pages) {
   const int P = m.options().page;
   if ((int)pages.size() * P < positions) die("spill: %zu pages for %d positions", pages.size(), positions);
-  for (size_t i = 0; i < pages.size(); ++i) {
+  bool ok = true;
+  for (size_t i = 0; ok && i < pages.size(); ++i) {
     const int n = std::clamp(positions - (int)i * P, 0, P);
     std::memset(d.staging(), 0, d.page_bytes());  // the page's hash covers the unused tail too
     m.cache_get(slot + (int)i, 0, n, d.staging(), P);
-    d.write_page(pages[i]);
+    ok = d.write_page(pages[i]);
   }
+  return on_all_ranks(ring, ok);
 }
 
-void unspill(model::Model& m, Disk& d, int slot, int positions, const std::vector<int32_t>& pages) {
+bool unspill(model::Model& m, comm::Ring& ring, Disk& d, int slot, int positions, const std::vector<int32_t>& pages) {
   const int P = m.options().page;
   if ((int)pages.size() * P < positions) die("unspill: %zu pages for %d positions", pages.size(), positions);
-  for (size_t i = 0; i < pages.size(); ++i) {
+  bool ok = true;
+  for (size_t i = 0; ok && i < pages.size(); ++i) {
     const int n = std::clamp(positions - (int)i * P, 0, P);
-    d.read_page(pages[i]);
-    m.cache_put(slot + (int)i, 0, n, d.staging(), P);
+    ok = d.read_page(pages[i]);
+    if (ok) m.cache_put(slot + (int)i, 0, n, d.staging(), P);
   }
+  return on_all_ranks(ring, ok);
 }
 
 std::vector<BatchEnd> batch_loop(model::Model& m, const std::vector<BatchEntry>& e, Watchdog& wd, const OnBatch& on,
@@ -366,8 +378,8 @@ void follow(model::Model& m, comm::Ring& ring, Watchdog& wd, Disk* disk, uint64_
       std::vector<int32_t> p(c.n);
       bcast_payload(ring, p.data(), p.size() * 4, rank);
       if (!disk) die("rank %d: a spill without a disk tier", rank);
-      if (c.op == kCmdSpill) spill(m, *disk, c.slot, c.rows, p);
-      else unspill(m, *disk, c.slot, c.rows, p);
+      if (c.op == kCmdSpill) spill(m, ring, *disk, c.slot, c.rows, p);
+      else unspill(m, ring, *disk, c.slot, c.rows, p);
     } else if (c.op == kCmdKeep) {
       if (disk) disk->keep(c.gen);
     } else if (c.op != kCmdOps) {

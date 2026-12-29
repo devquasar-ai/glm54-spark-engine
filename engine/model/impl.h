@@ -1,5 +1,6 @@
-// Model::Impl, shared by the model's translation units: model.cu (binding, the decode step, launch and wait),
-// prefill.cu (chunks), mtp.cu (the MTP layer's fill and draft passes), synth.cu (synthetic weights).
+// Model::Impl, shared by the model's translation units: model.cu (the decode step, launch and wait), bind.cu (the weights,
+// real or synthetic),
+// prefill.cu (chunks), mtp.cu (the MTP layer's fill and draft passes).
 #pragma once
 #include <array>
 #include <algorithm>
@@ -39,7 +40,7 @@ T* halloc(size_t n) {  // pinned, mapped host memory
   return static_cast<T*>(p);
 }
 
-// A projection's weight: its format (attn.h WFmt: BF16 row-major, kBF16T or the INT4 tile; altar-1 has no FP8
+// A projection's weight: its format (attn.h WFmt: BF16 row-major, kBF16T or the INT4 tile; the INT4 base model has no FP8
 // weight), its bytes and the matrix's natural shape [n][k]. Bound per layer from the file's layouts (bind.cu): the
 // format is a property of the binding, never guessed (attn refuses a kNone segment).
 struct Proj {
@@ -64,7 +65,7 @@ struct LayerW {
   const uint16_t* wproj = nullptr;                            // the indexer's weights_proj rows [8][6144], row-major
   Proj gate_up, down;                                         // dense layers 0-2: gate/up interleaved, down
   Proj sh_gate_up, sh_down;                                   // MoE: the shared expert [1024][6144], [6144][512]
-  const uint16_t* router = nullptr;                           // MoE: BF16 [168][6144], row-major
+  const uint16_t* router = nullptr;                           // MoE: BF16 [256][6144], row-major
   const float* router_bias = nullptr;
   gx::LayerW moe{};                                           // MoE: the routed pool, descriptors and format
   double exp_bytes = 0;                                       // MoE: one routed expert's bytes (gate, up, down)

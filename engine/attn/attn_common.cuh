@@ -43,11 +43,11 @@ __device__ __forceinline__ void fp8x4_to_bf16(uint32_t v, uint32_t& o0, uint32_t
 }
 
 // ---- INT4 (compressed-tensors, group 32, asymmetric): the contract's weight per element -----------------------
-// W = bf16_rne((nib - znib) * s) (docs/model.md § 4.2). A nibble u becomes the bf16 128 + u exactly (0x4300 | u: the
+// W = bf16_rne((nib - znib) * s) (docs/upstream/model.md § 4.2). A nibble u becomes the bf16 128 + u exactly (0x4300 | u: the
 // ulp is 1 in [128, 256)); the bf16 subtraction of 128 + znib is exact (an integer in [-15, 15]); the one bf16
 // multiply by the scale rounds the exact product to nearest even, as torch's bf16 multiply in compressed-tensors'
 // _dequantize (attn_tests D compares every scale pattern with the host's f32-product rounding, which equals torch's:
-// tools/int4_check.py).
+// a check outside this repository).
 __device__ __forceinline__ uint32_t bsub2(uint32_t a, uint32_t b) {
   __nv_bfloat162 r = __hsub2(*reinterpret_cast<__nv_bfloat162*>(&a), *reinterpret_cast<__nv_bfloat162*>(&b));
   return *reinterpret_cast<uint32_t*>(&r);

@@ -1,4 +1,4 @@
-// The prefill bench (included at the end of bench_experts.cu): one layer of 168 distinct experts in the format,
+// The prefill bench (included at the end of bench_experts.cu): one layer of 256 distinct experts in the format,
 // chunks of T rows with 8 distinct uniformly random experts a row (balanced buckets), the whole call and each phase.
 // TFLOPS count the useful MACs: T x 8 x 3 x 512 x 6144 routed, 2 FLOPs each (no fused shared expert).
 static std::vector<int> int_list(const std::string& s) {

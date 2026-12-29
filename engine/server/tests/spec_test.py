@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drafts change nothing (docs/serving.md, "Drafts"): the same requests against a server started with --no-spec
+"""Drafts change nothing (docs/upstream/serving.md, "Drafts"): the same requests against a server started with --no-spec
 (--record FILE: their tokens and logprobs written) and against one with drafts (--compare FILE: the same tokens and
 logprobs, bit for bit). The requests: one session greedy and one seeded with logprobs; a stop id inside the text
 and a turn after it (the session's history as batch_loop leaves it); 2, 3 and 4 sessions at once (greedy and seeded
@@ -10,8 +10,8 @@ the drafts server also runs with --spec-force 3 --spec-oracle and --repeat 2: th
 step (all rejected), the second takes the first pass's tokens as drafts, about one in four changed (accepted runs of
 0 to 3, stops inside them).
 
-  spec_test.py --socket S --record FILE                 # against altar1_rank --no-spec
-  spec_test.py --socket S --compare FILE [--repeat 2]   # against altar1_rank (drafts on)
+  spec_test.py --socket S --record FILE                 # against glm54_rank --no-spec
+  spec_test.py --socket S --compare FILE [--repeat 2]   # against glm54_rank (drafts on)
 """
 import argparse
 import json

@@ -1,4 +1,40 @@
-# Measured results, version 0.3.0
+# Measured results
+
+PP is prompt processing, Gen is token generation.
+
+## Version 0.4.0: the standard test
+
+[`bench/`](../bench/README.md), standard level, 2026-12-29, low reasoning effort. All 52 checks pass.
+
+| Quality | Right |
+|---|---:|
+| Maths: 40 problems of GSM8K | 39 |
+| Knowledge: 140 questions of MMLU-Pro, 10 in each of 14 fields | 117 (83.6 %) |
+| Code: 40 tasks of HumanEval, the programs run | 40 |
+| Discussions in medicine, law, economics, physics and software, 20 answers | 20 |
+| Five facts hidden in 8K, 32K and 118K tokens | 15 of 15 |
+
+These are parts of the published question sets, for comparing versions of this engine and not with published scores.
+
+| One user | |
+|---|---:|
+| PP, prompt of 1K / 4K / 16K / 63K tokens | 540 / 660 / 620 / 597 tok/s |
+| Gen, story behind 63K tokens | 26 tok/s |
+
+**Drafts:** Gen in tok/s with at most this many drafts a step (6 is the default). The text is the same in every column.
+
+| | none | 1 | 2 | 3 | 6 | 12 |
+|---|---:|---:|---:|---:|---:|---:|
+| Story | 20.9 | 27.1 | 27.4 | 26.2 | 26.2 | 26.1 |
+| Explanation | 21.0 | 29.7 | 32.6 | 31.5 | 31.4 | 31.4 |
+| Facts | 21.1 | 31.2 | 35.6 | 35.0 | 35.5 | 35.5 |
+| New code | 20.8 | 29.5 | 32.8 | 32.2 | 32.5 | 32.5 |
+| Editing code | 20.7 | 51.2 | 49.2 | 48.4 | 46.5 | 46.2 |
+| Copying text | 20.7 | 50.4 | 50.1 | 48.5 | 50.0 | 49.5 |
+
+**Stop and start:** conversations, also with a picture, are back with the same text. Stop 3 s, start 19 s.
+
+# Version 0.3.0
 
 Measured on 2026-12-28 on four DGX Sparks in a ring, with the 4-bit weights and images enabled. "Before" is version 0.2.0, rebuilt and
 run on the same Sparks with the same prompts. One start of the server differs from the next by 3-6 %, so smaller differences mean nothing.
@@ -18,10 +54,10 @@ run on the same Sparks with the same prompts. One start of the server differs fr
 | Editing code | 40.4 | 47.3 | +17 % |
 | Copying text | 42.1 | 49.7 | +18 % |
 
-The engine drafts the next tokens and checks them together, so speed depends on how predictable the text is. Without drafts it writes
+The engine drafts the next tokens and checks them together, so speed depends on how predictable the text is. Without drafts Gen is
 about 21 tok/s, whatever the text.
 
-Unchanged from 0.2.0: reading a 4,096-token prompt (656 and 657 tok/s) and six conversations together (44.8 and 44.5 tok/s).
+Unchanged from 0.2.0: PP of a 4,096-token prompt (656 and 657 tok/s) and six conversations together (44.8 and 44.5 tok/s).
 
 ## Several users at once
 
@@ -63,7 +99,7 @@ One conversation of eight questions on each text:
 | Source code, 90 files | 397,974 | 7 of 8 | 760 s (523 tok/s) | 0.9-3.3 s |
 | Reference books | 420,102 | 7 of 8 | 813 s (517 tok/s) | 0.9-3.3 s |
 
-At that length it still writes 25-31 tok/s.
+At that length Gen is still 25-31 tok/s.
 - **Code:** the missed question was a planted bug. The model found the line and the cause, but its fix was incomplete, also with only 59,000 tokens.
 - **Books:** the missed question contradicted itself, because the test changed only one of two related figures. The model pointed that out.
   With both changed, and that book alone (93,000 tokens), it answered correctly.

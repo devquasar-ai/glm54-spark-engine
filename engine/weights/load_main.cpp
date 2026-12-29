@@ -1,5 +1,5 @@
 // glw_load: time loading a rank's weight file onto the GPU, optionally checking every tensor's CRC on the device
-// copy (the DeepSeek engine's dsw_load).
+// copy (the upstream DeepSeek engine's dsw_load).
 //
 //   glw_load FILE [--threads 4] [--chunk-mib 64] [--limit-gib G] [--only SUBSTR] [--verify-crc] [--rank R] [--host]
 // --rank R: refuse the file unless it is rank R of 4's, as the engine does.

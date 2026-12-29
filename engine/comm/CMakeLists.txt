@@ -1,5 +1,5 @@
-# The ring and its collectives: the DeepSeek engine's comm library as this engine's own (docs/ring.md), plus
-# GLM-5.3's collectives (glmcoll.cu).
+# The ring and its collectives: the upstream DeepSeek engine's comm library as this engine's own (engine/comm/ring.h), plus
+# the base engine's collectives (glmcoll.cu).
 find_package(CUDAToolkit REQUIRED)
 
 set(GLM_COMM_SRC ring.cpp fleet.cpp collectives.cu glmcoll.cu)

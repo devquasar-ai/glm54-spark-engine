@@ -337,7 +337,7 @@ void bench_pgemm() {
     }
   }
 }
-// ---- altar-1's projections: BF16 and INT4 GEMVs (decode) and GEMMs (prefill) -----------------------------------
+// ---- the INT4 base model's projections: BF16 and INT4 GEMVs (decode) and GEMMs (prefill) -----------------------------------
 struct ACase {
   const char* name;
   std::vector<std::pair<WFmt, int>> seg;  // (format, rows) a segment
@@ -982,7 +982,7 @@ void bench_pattn() {
 }  // namespace
 
 int main(int argc, char** argv) {
-  std::string only = "bw,agemv,apgemm,index,attn,prefill", out;  // glm53 FP8 gemv/pgemm, agemvcfg, pattn: when asked
+  std::string only = "bw,agemv,apgemm,index,attn,prefill", out;  // the FP8 base engine's FP8 gemv/pgemm, agemvcfg, pattn: when asked
   std::vector<int> ctxs = {32768, 131072, 262144};
   for (int i = 1; i < argc; ++i) {
     std::string a = argv[i];

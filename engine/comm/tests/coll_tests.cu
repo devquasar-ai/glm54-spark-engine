@@ -1,7 +1,7 @@
-// GLM-5.3's collectives (comm/glmcoll.h) on the four ranks: correctness against host references and against
+// the base engine's collectives (comm/glmcoll.h) on the four ranks: correctness against host references and against
 // the separate kernels they replace, bit for bit and the same on every rank and run to run; then their
 // latency at 1-16 rows, a whole decode step's collectives in one graph, and the prefill paths.
-// Every rank runs the same command (engine/comm/run4.sh does that); rank 0 prints the report and, with --out,
+// Every rank runs the same command (tools/run54.sh does that); rank 0 prints the report and, with --out,
 // appends its measurements to a TSV file.
 //   coll_tests [--fleet FILE] [--rank r] [--cap bytes] [--rounds n] [--out FILE] [--tag TEXT] test|bench|step|prefill ...
 #include <cuda_bf16.h>
@@ -111,7 +111,7 @@ T* dalloc(size_t n) {
 
 // ---- (a) the hidden all-reduce ------------------------------------------------------------------------------
 
-// h = bf16(res + sum), one rounding (decision 8); r2: bf16(res + bf16(sum)), the double rounding
+// h = bf16(res + sum), one rounding; r2: bf16(res + bf16(sum)), the double rounding
 __global__ void k_add_res(const float* sum, const uint16_t* res, uint16_t* h, int n, bool r2) {
   const int i = blockIdx.x * blockDim.x + threadIdx.x;
   if (i >= n) return;
@@ -697,7 +697,7 @@ void bench_prefill(Ring& ring, cudaStream_t st) {
 int main(int argc, char** argv) {
   comm::Options o;
   o.bootstrap_timeout_s = 120;
-  o.cap = 4 << 20;  // the DeepSeek engine's: a prefill chunk's pieces
+  o.cap = 4 << 20;  // the upstream DeepSeek engine's: a prefill chunk's pieces
   std::string out;
   std::vector<std::string> tests;
   for (int i = 1; i < argc; i++) {

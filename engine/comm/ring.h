@@ -1,5 +1,5 @@
-// Collectives for the four-box ring: host side. The DeepSeek engine's ring (its DESIGN.md decision 2 and
-// docs/ring.md), copied as this engine's own (docs/ring.md here says what differs).
+// Data exchange between the four Sparks: the host side. ring_dev.cuh has the GPU's side, collectives.h and glmcoll.h the
+// exchanges themselves. From MiaAI-Lab's DeepSeek engine; Options::cross (balanced PCIe paths) was added here.
 //
 // Every collective is an all-exchange: each rank's contribution reaches every other rank, the two
 // neighbours directly and the opposite rank through a neighbour's CPU proxy (half of it through
@@ -13,7 +13,7 @@
 // same address, registered with every RDMA device). Collective s uses buffer set s % kSlots. A rank
 // may post s once it has consumed s - (kSlots - 1) and seen every rank's s - 1 arrive; plain
 // collectives (consume s - 1, then post s) always do, and the bulk all-reduce pipelines one deep
-// within that rule (docs/ring.md has the argument). A CPU proxy thread
+// within that rule. A CPU proxy thread
 // turns GPU doorbells into RDMA writes and relays neighbours' data; GPUs only touch memory, so a
 // whole step, collectives included, can be one CUDA graph.
 #pragma once
@@ -63,7 +63,7 @@ struct Options {
   std::string fleet;                   // the fleet file (ring_config.h); "": fleet.conf beside the executable
   int rank = -1;                       // -1: from the hostname (the fleet's RANK<r>_HOSTNAME)
   size_t cap = 1 << 20;                // max bytes of one rank's contribution (region: 4 * kSlots * cap)
-  // TCP bootstrap port on the ring-link addresses: not the DeepSeek engine's 18620, so that a stray rank of
+  // TCP bootstrap port on the ring-link addresses: not the upstream DeepSeek engine's 18620, so that a stray rank of
   // either never bootstraps with the other's (the hello's magic would stop it anyway)
   int port = 18660;
   int bootstrap_timeout_s = 600;       // give up if a neighbour has not connected by then

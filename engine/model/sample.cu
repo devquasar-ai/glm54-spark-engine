@@ -1,9 +1,9 @@
-// The step's sampling fused with its collective (ops.h sample): the DeepSeek engine's sampler
-// (ds41f-4xgx10-switchless/engine/model/sample.cu) with GLM's vocabulary split (38,720 logits a rank), the
+// The step's sampling fused with its collective (ops.h sample): the upstream DeepSeek engine's sampler
+// (engine/model/sample.cu there) with GLM's vocabulary split (38,720 logits a rank), the
 // padding ids masked. One block per row: the producer half reduces this rank's logits of the row to a RowCand, the
 // consumer half picks the token from the four RowCands in rank order, so every rank picks the same one. A verify
 // step's rows are sampled as any rows (the draw depends on the seed, the position and the logits only); its drafts
-// are judged against these samples after the sampler (ops::mtp_tokens; docs/engine.md, "Drafts").
+// are judged against these samples after the sampler (ops::mtp_tokens; docs/upstream/engine.md, "Drafts").
 #include <climits>
 #include <cmath>
 

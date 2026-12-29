@@ -73,7 +73,7 @@ MiaAI-Lab's engine (v1.9.1) also has a separate PyTorch encoder and puts its row
 | | MiaAI-Lab, DeepSeek-V4.1 | this engine, GLM-5.4 |
 |---|---|---|
 | Encoder runs | beside the front end, loaded all the time by default | on the first worker, only while pictures arrive |
-| Arithmetic | 16-bit | 32-bit |
+| Encoder arithmetic | 16-bit | 32-bit |
 | Encoded rows kept | in memory, 1 GB by default | in files on rank 0, 10 GiB by default, kept across restarts |
 | A picture's layout | tokens that end each line | height and width positions |
 | Same picture in the cache | picture hashes compared beside the tokens | the hash is part of the row ids |
@@ -95,7 +95,7 @@ The next token was compared with a PyTorch reference (32-bit, computed from the 
 Through the API: 49 of the first 50 GSM8K problems right (low reasoning effort), and three words hidden in a 212,712-token prompt all found.
 
 ## Where the time goes
-Reading 8,192 tokens, by kernel: experts 26 %, attention 24 %, exchanges between the Sparks after each half-layer 27 %.
+PP of 8,192 tokens, by kernel: experts 26 %, attention 24 %, exchanges between the Sparks after each half-layer 27 %.
 A token without drafts takes 46-48 ms. Reading the weights alone would take about 35 ms at the Spark's memory speed.
 
 ## Where a step's time goes, and what hides it

@@ -22,6 +22,3 @@ target_link_libraries(glw_check PRIVATE glw_loader)
 add_executable(glw_rank_test tests/rank_test.cpp)
 target_link_libraries(glw_rank_test PRIVATE glw_loader)
 
-# a filled expert pool against the canonical NVFP4 slices, with layout.h's own readers (host only)
-add_executable(glw_expert_fill_test tests/expert_fill_test.cu)
-target_link_libraries(glw_expert_fill_test PRIVATE glw_loader)

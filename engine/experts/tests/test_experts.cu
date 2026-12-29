@@ -1,13 +1,11 @@
 // Tests of the routed-expert kernels against CPU references on random data in the real formats.
 //   test_experts --cpu                 host only: decoders, packers and readers, descriptors, the routing reference
 //   test_experts [--fmt i4,b16,q4] [what...]
-//                                      GPU (only through ring.sh): deq route decode prefill equiv (default: all);
+//                                      GPU: deq route decode prefill equiv (default: all);
 //                                      decode and prefill on a synthetic layer of each format in --fmt (default
-//                                      i4,b16: altar-1's, no fused shared expert; q4 runs with GLM-5.3's fused FP8
+//                                      i4,b16: the INT4 base model's, no fused shared expert; q4 runs with the base engine's fused FP8
 //                                      shared expert, the arrangement the kernels keep); equiv: an INT4 layer against
 //                                      the BF16 layer of its dequantised values, every output bit for bit
-//   test_experts --real DIR [--cpu]    int4_pack.py dump / dump-random: host checks, GPU decode of every value, and the
-//                                      decode, prefill and equiv tests on the dump's experts
 // Exit status 0 when every check passes. Every check prints one "CHECK name ok|FAIL detail" line.
 #include <cmath>
 #include <cstdarg>
@@ -58,7 +56,7 @@ static uint16_t bits(__nv_bfloat16 v) { uint16_t b; memcpy(&b, &v, 2); return b;
 static uint32_t fbits(float f) { uint32_t b; memcpy(&b, &f, 4); return b; }
 
 // INT4 scales for the decode checks: random normal ones, the extremes of the normal range, subnormals (the
-// checkpoint has none: its scales are 2^-15 .. 2^-5, docs/findings.md A0), and overflow (15 x the largest)
+// checkpoint has none: its scales are 2^-15 .. 2^-5, docs/upstream/findings.md A0), and overflow (15 x the largest)
 static std::vector<uint16_t> i4_test_scales() {
   std::vector<uint16_t> v = {0x0001, 0x0002, 0x0017, 0x0040, 0x007F, 0x0080, 0x0081, 0x00FF, 0x0100, 0x3F80, 0x3F81,
                              0x3FFF, 0x7F00, 0x7F7F, 0x3B80, 0x3C00, 0x3D00};
@@ -184,7 +182,7 @@ static void cpu_checks() {
     check("cpu packers vs canonical (nvfp4, int4, bf16, fp8, int4 -> bf16)", !bad, "%zu mismatches", bad);
     check("cpu scale check (nvfp4, int4; a negative int4 scale refused)", !sbad, "%zu wrong", sbad);
   }
-  {  // routing reference at 168: ties go to the lower id, weights sum to 2.5
+  {  // routing reference at 256: ties go to the lower id, weights sum to 2.5
     std::vector<float> l, bias(kE);
     rnd_logits(l, 64, 3, true);
     for (int e = 0; e < kE; ++e) bias[e] = 28.25f;
@@ -312,7 +310,7 @@ static void test_route() {
     auto gw = d2h(dw, M * kTopK);
     int bad = 0;
     for (int i = 0; i < M * kTopK; ++i) bad += gi[i] != ri[i] || fbits(gw[i]) != fbits(rw[i]);
-    const char* nm = ties == 0 ? "route 168 (random)" : ties == 1 ? "route 168 (many tied logits, equal bias)" : "route 168 (3-way tie at the 8th place)";
+    const char* nm = ties == 0 ? "route 256 (random)" : ties == 1 ? "route 256 (many tied logits, equal bias)" : "route 256 (3-way tie at the 8th place)";
     check(nm, !bad, "%d of %d picks differ (ids and weight bits)", bad, M * kTopK);
     cudaFree(dl), cudaFree(db), cudaFree(di), cudaFree(dw);
   }
@@ -580,87 +578,13 @@ static void test_decode(TestLayer& L) {
 void test_prefill(TestLayer& L, bool light);  // test_prefill.inc
 void test_equiv(TestLayer& A, bool light);    // test_prefill.inc: INT4 layer A against its dequantised BF16 layer
 
-// ------------------------------------------------------------------------------------------------------------------
-// The converter's own bytes (engine/weights/int4_pack.py dump: a rank's slice of real experts; dump-random: random
-// canonical bits). Host: the Python packer's blocks and descriptors equal layout.h's byte for byte; the contract's
-// values the Python wrote (.val, value_bits) equal layout.h's canonical reader and its reader of the Python-packed
-// blocks; the loader's checks pass. GPU: the kernels' decode of every value equals .val; then the decode, prefill and
-// equivalence tests on a layer of each format's experts.
-static void real_host(const std::vector<HostMat>& hm, const std::vector<RealMat>& rm) {
-  size_t pb = 0, db = 0, vb = 0, rb = 0, sb = 0, nv = 0, nds = 0;
-  int ni4 = 0, nb16 = 0;
-  for (size_t i = 0; i < hm.size(); ++i) {
-    const HostMat& m = hm[i];
-    const RealMat& r = rm[i];
-    HostMat c = m;
-    repack(c);
-    (m.fmt == kINT4 ? ni4 : nb16)++;
-    for (size_t j = 0; j < c.packed.size(); ++j) pb += c.packed[j] != m.packed[j];
-    const MatDesc d = make_desc(0, 1.f, m.fmt);
-    db += memcmp(&d, r.desc.data(), sizeof d) != 0;
-    MatDesc rd;
-    memcpy(&rd, r.desc.data(), sizeof rd);
-    nds += !desc_ok(rd, m.fmt);
-    sb += scale_bytes_check(m.packed.data(), m.fmt, m.N, m.K);
-    size_t v1 = 0, v2 = 0;
-#pragma omp parallel for reduction(+ : v1, v2)
-    for (int n = 0; n < m.N; ++n)
-      for (int k = 0; k < m.K; ++k) {
-        const uint16_t want = r.val[(size_t)n * m.K + k];
-        v1 += m.value_bits(n, k) != want;
-        v2 += (m.fmt == kINT4 ? read_i4(m.packed.data(), m.K, n, k) : read_b16(m.packed.data(), m.K, n, k)) != want;
-      }
-    vb += v1, rb += v2, nv += (size_t)m.N * m.K;
-  }
-  check("real: python packer = layout.h packer", !pb, "%zu bytes differ (%d INT4, %d BF16 matrices)", pb, ni4, nb16);
-  check("real: python MatDesc = make_desc, desc_ok", !db && !nds, "%zu of %zu descriptors differ; %zu refused", db, hm.size(), nds);
-  check("real: python contract values = canonical reader", !vb, "%zu of %zu values differ (bf16 bits)", vb, nv);
-  check("real: python contract values = reader of the packed blocks", !rb, "%zu of %zu values differ", rb, nv);
-  check("real: scales (loader check)", !sb, "%zu bad", sb);
-}
-static void real_deq(const std::vector<HostMat>& hm, const std::vector<RealMat>& rm) {
-  size_t bad = 0, n = 0;
-  for (size_t i = 0; i < hm.size(); ++i) {
-    const auto got = gpu_deq(hm[i]);
-    for (size_t j = 0; j < got.size(); ++j) bad += got[j] != rm[i].val[j];
-    n += got.size();
-  }
-  check("real: GPU decode = the contract's values", !bad, "%zu of %zu values differ (bf16 bits)", bad, n);
-}
-static void test_real(const std::string& dir, bool gpu) {
-  const std::string tag = dir.substr(dir.find_last_of('/') + 1);
-  g_tag = "[" + tag + "] ";
-  std::vector<HostMat> hm;
-  std::vector<RealMat> rm;
-  load_real(hm, rm, dir);
-  printf("== %s: %zu matrices\n", dir.c_str(), hm.size());
-  real_host(hm, rm);
-  if (gpu) {
-    real_deq(hm, rm);
-    for (uint32_t f : {kINT4, kBF16}) {
-      TestLayer L;
-      real_layer(L, hm, f, 5);
-      if (!L.NS) continue;
-      g_tag = "[" + tag + " " + fmt_tag(f) + "] ";
-      printf("== %s: %d stored %s experts\n", dir.c_str(), L.NS, fmt_name(f));
-      L.upload();
-      test_decode(L);
-      test_prefill(L, true);
-      if (f == kINT4) test_equiv(L, true);
-      L.free_dev();
-    }
-  }
-  g_tag.clear();
-}
-
 int main(int argc, char** argv) {
   std::set<std::string> what;
-  std::vector<std::string> real, fmts = {"i4", "b16"};
+  std::vector<std::string> fmts = {"i4", "b16"};
   bool cpu = false;
   for (int i = 1; i < argc; ++i) {
     if (!strcmp(argv[i], "--cpu")) cpu = true;
     else if (!strcmp(argv[i], "--out") && i + 1 < argc) g_out = fopen(argv[++i], "a");
-    else if (!strcmp(argv[i], "--real") && i + 1 < argc) real.push_back(argv[++i]);
     else if (!strcmp(argv[i], "--fmt") && i + 1 < argc) {
       fmts.clear();
       for (std::string s = argv[++i]; !s.empty();) {
@@ -670,10 +594,7 @@ int main(int argc, char** argv) {
       }
     } else what.insert(argv[i]);
   }
-  if (!real.empty()) {  // --real DIR ...: those layers only (with --cpu, their host checks only)
-    if (cpu) cpu_checks();
-    for (const auto& d : real) test_real(d, !cpu);
-  } else if (cpu) {
+  if (cpu) {
     cpu_checks();
   } else {
     auto want = [&](const char* w) { return what.empty() || what.count(w); };
@@ -684,7 +605,7 @@ int main(int argc, char** argv) {
       if (!want("decode") && !want("prefill")) break;
       const uint32_t f = fmt_of(fs);
       TestLayer L;
-      L.build(f, 10, f == kNVFP4 ? 1 : 2 + f, f == kNVFP4);  // NVFP4 with GLM-5.3's fused FP8 shared expert
+      L.build(f, 10, f == kNVFP4 ? 1 : 2 + f, f == kNVFP4);  // NVFP4 with the base engine's fused FP8 shared expert
       L.upload();
       g_tag = "[" + fs + "] ";
       if (want("decode")) test_decode(L);

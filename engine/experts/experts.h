@@ -1,7 +1,10 @@
-// AikidoSec/altar-1 routed experts at TP=4, one rank (milestone A3e; the GLM-5.3 engine's expert half, G3,
-// specialised): routing over 168 experts, the decode expert step for 1-16 rows and the prefill expert GEMMs.
-// Every dimension is altar-1's per-rank shape; nothing else is supported. Formats, layouts and numerics:
-// docs/experts.md (a delta from glm53's).
+// GLM-5.4's routed experts on one rank: picking 8 of 256 experts a token, and running them for a decode step (1-16 rows) or a prefill
+// chunk. Each rank holds a quarter of every expert, so all four work on every token and add their partial results.
+//
+// GLM-5.4's experts are NVFP4 (kNVFP4). The kernels also take INT4 and BF16, the formats of the upstream engine's models, and an FP8
+// shared expert fused into them; GLM-5.4 uses none of these (its shared expert is NVFP4 and runs through attn's GEMV).
+// Every dimension is fixed at GLM-5.4's per-rank shape. Layouts: layout.h. How the kernels work: docs/upstream/experts.md, which
+// describes the same kernels at 168 experts.
 #pragma once
 #include <cstddef>
 #include <cstdint>
@@ -27,15 +30,14 @@ constexpr int kShSlot = kMaxUnion;           // the shared expert's slot in the 
 
 // ---- the routed formats -----------------------------------------------------------------------------------
 // A matrix [N][K] (N outputs, K inputs) is stored as blocks of 8 rows x kBK k, [N/8][K/kBK], each block a
-// lossless re-tiling of the checkpoint's tensor (docs/experts.md section 2; layout.h is the executable spec):
+// lossless re-tiling of the checkpoint's tensor (docs/upstream/experts.md section 2; layout.h is the executable spec):
 //   NVFP4 block (8 x 512 k) 2304 B = 4 x [32 lanes][16 B] e2m1 values + [32 lanes][8 B] e4m3 scales
 //   INT4  block (8 x 512 k) 2368 B = 4 x [32 lanes][16 B] stored nibbles + [8 rows][2][8] bf16 scales
 //                                    + [8 rows][2][8 nibbles] zero points (compressed-tensors pack-quantized,
 //                                    group 32 along K, asymmetric: W = bf16((u_w - u_z) * s))
 //   BF16  block (8 x 128 k) 2048 B = 4 x [32 lanes][16 B] bf16 values
-// The format is a property of a layer (every matrix of a layer's 168 experts has it): altar-1 stores INT4 on
-// layers 4-76 and BF16 on 3, 77 and the MTP layer 78; NVFP4 is kept for the MTP layer's later option (DESIGN
-// decision 5). Tag 1 was GLM-5.3's S3 code, retired: every function here refuses it, as any other unknown tag.
+// The format is a property of a layer. GLM-5.4: NVFP4 in all of them. Tag 1 is a retired format; every function refuses it like any
+// other unknown tag.
 enum Fmt : uint32_t { kNVFP4 = 0, kINT4 = 2, kBF16 = 3 };
 constexpr int kBlkK = 512;  // NVFP4 and INT4 blocks
 constexpr int kBlkKBF16 = 128;
@@ -63,21 +65,21 @@ struct alignas(64) MatDesc {
 };
 static_assert(sizeof(MatDesc) == 64, "MatDesc is 64 B");
 
-// An FP8 shared expert fused into the routed kernels (GLM-5.3's: zai's 128x128 block-scaled e4m3, the rank's
+// An FP8 shared expert fused into the routed kernels (the base engine's: zai's 128x128 block-scaled e4m3, the rank's
 // slices): gate, up [512][6144] and down [6144][512] in the "tile_fp8" layout [N/8][K/128][32 lanes][32 B]
 // (lane (g, t): row 8 n8 + g, k = 128 j + 64 q + 16 t + i at byte 16 q + i), scales F32 row-major
-// [N/128][K/128]. altar-1's shared experts are BF16 and run outside these kernels (attn's BF16 GEMV / GEMM),
-// so for altar-1 every pointer is null: decode and prefill then run no shared expert, and ys is an input
+// [N/128][K/128]. The INT4 base model's shared experts are BF16 and run outside these kernels (attn's BF16 GEMV / GEMM),
+// so for the INT4 base model every pointer is null: decode and prefill then run no shared expert, and ys is an input
 // (the shared expert's f32 output) that k_down only forwards into a posted collective's buffer.
 //
-// A BF16 shared expert fused into the decode kernels (altar-1's, DecodeCfg-independent; moe_decode only, never
+// A BF16 shared expert fused into the decode kernels (the INT4 base model's, DecodeCfg-independent; moe_decode only, never
 // moe_prefill): bgu the interleaved gate/up [1024][6144] (rows 2i gate, 2i + 1 up) and bd the down [6144][512],
 // both in attn's kBF16T lane order ([N/8][K/64][2 halves][32 lanes][8 values], byte for byte the BF16 expert
 // block's order). k_up computes its h exactly as attn's gemv(kSwiGLU, split-K 4) does (each 8-row tile's K in four
 // parts of 1536 k, each part one MMA chain in k order, the parts added in part order, the same SwiGLU epilogue)
 // and k_down its ys as gemv(kF32, split-K 1) (one MMA chain over the 512 k): the same bits as the two GEMVs.
 // ys is its own f32 partial (the all-reduce's second contribution, y = bf16(bf16(sum yr) + bf16(sum ys))), or with
-// DecodeCfg::ysum added into yr in f32 after the routed experts (decision 8; the runner's default).
+// DecodeCfg::ysum added into yr in f32 after the routed experts (one rounding of the sum; the runner's default).
 struct SharedW {
   const uint8_t *g = nullptr, *u = nullptr, *d = nullptr;
   const float *gs = nullptr, *us = nullptr, *ds = nullptr;
@@ -97,7 +99,7 @@ struct LayerW {
 };
 
 // ---- routing ------------------------------------------------------------------------------------------------
-// logits f32 [M][168] (the router GEMV's, fp32(x) . fp32(gate.weight)^T), bias f32 [168] ->
+// logits f32 [M][256] (the router GEMV's, fp32(x) . fp32(gate.weight)^T), bias f32 [256] ->
 // idx [M][8] (descending selection score, ties to the lower id), w [M][8] (s / (sum + 1e-20) * 2.5).
 void route(const float* logits, const float* bias, int M, int* idx, float* w, cudaStream_t st, bool pdl = true);
 
@@ -110,7 +112,7 @@ void route(const float* logits, const float* bias, int M, int* idx, float* w, cu
 struct DecodeCfg {
   // up-kernel variant (decode.cu, kUp). 0 (the default) splits K over 6 warps; kUpPrefillOrder and the other
   // "wk1" variants sum each strip's K in one warp, in prefill's order: their h, yr and ys equal moe_prefill's bit
-  // for bit (tested; docs/experts.md section 13).
+  // for bit (tested; docs/upstream/experts.md section 13).
   int up = 0;
   int down = 0;   // down-kernel variant
   int up_ctas_per_sm = 0;  // 0: as many as fit
@@ -120,7 +122,7 @@ struct DecodeCfg {
   // partials' barrier) instead of at its start; the same loads, order and MMAs, so the same bits
   bool xpf = true;
   int parts = 3;           // bench: 1 up only, 2 down only, 3 both
-  // Fused routing: with logits (the router GEMV's f32 [M][168]) and bias set, each CTA of both kernels routes the
+  // Fused routing: with logits (the router GEMV's f32 [M][256]) and bias set, each CTA of both kernels routes the
   // rows itself (route()'s code, the same bits) and idx / w are not read (may be null): no route() launch between
   // the router GEMV and the experts.
   const float* logits = nullptr;
@@ -129,7 +131,7 @@ struct DecodeCfg {
   // collective (yr's M rows, then ys's) instead of the yr / ys arguments, and posts it from its epilogue, the
   // producer half of comm::glm::allreduce2_add_norm (its consumer half: allreduce2_add_norm_posted). The same bits.
   const comm::DevChannel* post = nullptr;
-  // ysum (glm53 DESIGN decision 8, the contract): k_down adds the shared expert's f32 output ys (fused: computed in
+  // ysum (docs/upstream/DESIGN.md, the contract): k_down adds the shared expert's f32 output ys (fused: computed in
   // k_down; else the caller's, e.g. the BF16 GEMV's) into yr after the routed experts, one __fadd_rn a value, and
   // yr is the only output: posted, M rows (the producer half of comm::glm::allreduce_add_norm). ys must be given
   // (the fused shared expert's scratch). false: ys a separate partial, y = bf16(bf16(sum yr) + bf16(sum ys)).
@@ -151,22 +153,22 @@ void finalize(const float* R, const float* S, int M, __nv_bfloat16* out, cudaStr
 // the bf16 tensor cores with the weights dequantised to bf16 in shared memory by the decode kernels' own
 // functions (BF16: copied), each pick's down output kept in f32 and combined per row in expert-id order (the
 // decode step's order). A fused FP8 shared expert (LayerW::sh) as a dense FP8 GEMM. Outputs as moe_decode:
-// yr, ys f32 [T][6144]. (GLM-5.3's FP4-activation path, which changed outputs, is not in this engine.)
+// yr, ys f32 [T][6144]. (the base engine's FP4-activation path, which changed outputs, is not in this engine.)
 constexpr int kMaxChunk = 8192;
 struct PrefillCfg {
   bool shared = true;                          // run the fused shared expert (if the layer has one)
   // bench diagnostics, INT4 layers only (wrong results): the gate/up kernel (up 1) with 1 no weights, 2 no MMAs, 4 no
-  // A loads; the chained down (down 1) with 8 no adds into yr, 16 no waits (bench_experts --diag; glm53's other
+  // A loads; the chained down (down 1) with 8 no adds into yr, 16 no waits (bench_experts --diag; the FP8 base engine's other
   // combinations are not built here)
   int diag = 0;
   int ddiag = 0;
   // The routed down and combine: 1 (default) the chained down, which adds each pick's f32 sums into yr in the
-  // row's expert-id order as its tile finishes (no per-pick buffer); 0 GLM-5.3's kernels of 2026-10-13
-  // (per-pick f32 sums to a buffer, then a combine). The same bits (tested). (glm53's 2, the warp-specialised
+  // row's expert-id order as its tile finishes (no per-pick buffer); 0 the base engine's kernels of 2026-10-13
+  // (per-pick f32 sums to a buffer, then a combine). The same bits (tested). (the FP8 base engine's 2, the warp-specialised
   // chained down, measured slower, is not in this engine.)
   int down = 1;
   // The routed gate/up: 1 (default) warp-specialised (8 MMA warps, 8 warps loading A and decoding B), 0 the
-  // kernel of 2026-10-13. The same bits (tested). (glm53's 2, 64 x 64 warps, measured slower, is not here.)
+  // kernel of 2026-10-13. The same bits (tested). (the FP8 base engine's 2, 64 x 64 warps, measured slower, is not here.)
   int up = 1;
   // The shared expert's down: 128 (default) rows a CTA (k_pdown<true, 4>), or 64, that of 2026-10-14 (more FP8
   // decodes a row). The same bits (tested).

@@ -1,5 +1,5 @@
 """Golden data for engine/attn's tests: one GLM-5.3 attention layer (a full-indexer layer) at the real dimensions
-with random weights, run by a torch reference written from docs/model.md § 2 (CPU, bf16 activations, f32
+with random weights, run by a torch reference written from docs/upstream/model.md § 2 (CPU, bf16 activations, f32
 accumulation, the FP8 weights dequantised exactly: W = e4m3 * scale), plus the engine's per-rank weight tiles
 (tools/pack.py) for all four ranks. Rows are positions 0..S-1 of one sequence (a prefill of S rows); the last
 --decode rows also serve as decode rows. With S > 2048 the top-2048 selects.

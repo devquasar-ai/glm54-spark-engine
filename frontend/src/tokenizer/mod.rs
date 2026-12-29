@@ -1,16 +1,16 @@
-//! Byte-level BPE tokeniser for GLM-5.3, read from the checkpoint's tokenizer.json.
+//! Byte-level BPE tokeniser for GLM-5.4, read from the checkpoint's tokenizer.json.
 //!
 //! Encoding follows the Hugging Face `tokenizers` pipeline the reference uses:
 //! 1. added tokens are cut out of the text first, leftmost-longest, in two passes (tokens with
 //!    `normalized: false`, then those with `normalized: true` on what is left; there is no
-//!    normaliser, so both passes see the raw text; GLM-5.3's 36 are all `normalized: false`);
+//!    normaliser, so both passes see the raw text; the base engine's 36 are all `normalized: false`);
 //! 2. the rest is pre-tokenised (pretok.rs) into pieces;
-//! 3. with `ignore_merges` (GLM-5.3 sets it), a piece that is itself a vocabulary entry is that one
+//! 3. with `ignore_merges` (GLM-5.4 sets it), a piece that is itself a vocabulary entry is that one
 //!    id; otherwise its bytes go through BPE: repeatedly merge the adjacent pair with the lowest
 //!    merge rank, leftmost first.
 //!
 //! Merges are read in either form tokenizers writes: `"a b"` strings (older files) or `["a", "b"]`
-//! arrays (GLM-5.3's).
+//! arrays (the base engine's).
 //! Decoding maps every id back to its bytes (added tokens to their text).
 
 mod pretok;

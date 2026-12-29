@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rank 0's server over its socket (docs/serving.md): HELLO's values, a cold prefill, the same request again
+"""Rank 0's server over its socket (docs/upstream/serving.md): HELLO's values, a cold prefill, the same request again
 (resumed at the full prefix, the same tokens), a fork at a shorter prefix against the same prompt prefilled cold
 (the same tokens: a restart at any position is exact), a session extended by a turn (only the suffix prefilled),
 evict-and-restore through the disk tier (the same tokens), seeded sampling with logprobs, cancel, a bad request.
@@ -35,7 +35,7 @@ def main():
     e = Engine(a.socket)
     print('engine: %s, version %d, context %d, vocab %d, eos %d, sessions %d' % (e.name, e.version, e.max_ctx, e.vocab,
                                                                                  e.eos, e.max_sess), flush=True)
-    check(e.version == 2 and e.vocab == VOCAB and e.eos in STOP_IDS and e.name == 'altar-1', 'HELLO: version 2, vocab 154856, eos a stop id, altar-1')
+    check(e.version == 2 and e.vocab == VOCAB and e.eos in STOP_IDS and e.name == 'glm-5.4', 'HELLO: version 2, vocab 154856, eos a stop id, glm-5.4')
     A = 0xA000
     if a.kept:
         st = json.load(open(a.state))

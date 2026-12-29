@@ -1,4 +1,4 @@
-// Benchmarks of the routed-expert kernels on one GB10 (GPU: only through ring.sh).
+// Benchmarks of the routed-expert kernels on one GB10 (GPU).
 //   bench_experts --bw                                   the window's streaming read
 //   bench_experts --decode i4|b16|q4 [--rows 1,6,16] [--sweep | --ups 0,6,6,0 [--xpfs 0,1,1,0]] [--out f.tsv]
 //                 (a layer of the format; --ups: those up variants in that order, e.g. the default against the
@@ -8,12 +8,12 @@
 //                 passes in flight; diag: the gate/up kernel and the chained down with parts switched off)
 //   bench_experts --shfused i4|b16 [--rows 1,6,16]   the BF16 shared expert fused into the decode kernels: bits against
 //                 the GEMVs (every variant) and time A/B/B/A against GEMVs + experts (bench_shfused)
-//   bench_experts --shared [--rows 1,6,16]   altar-1's BF16 shared expert through attn's BF16 GEMV (gate/up
+//   bench_experts --shared [--rows 1,6,16]   the INT4 base model's BF16 shared expert through attn's BF16 GEMV (gate/up
 //                 interleaved, SwiGLU epilogue; down to f32 partials), every split-K
 // Decode: a pool of >= 2.2 GB of experts in the format (random bits, valid scales) is cycled so L2 holds no
 // step's weights; each step routes its rows (logits that pick a chosen set) and runs the expert step; a CUDA
 // graph of whole steps, the median of 7 replays. Bytes = the union's routed blocks (values, scales, zero points).
-// No fused shared expert (altar-1's is BF16 and runs outside: --shared).
+// No fused shared expert (the INT4 base model's is BF16 and runs outside: --shared).
 #include <algorithm>
 #include <cstdarg>
 #include <cstdio>
@@ -420,7 +420,7 @@ static void bench_shfused(const std::string& fname, const std::string& rows_s) {
           size_t dh = 0, dys = 0, dyr = 0;
           for (size_t i = 0; i < ha.size(); ++i) dh += ha[i] != hb[i];
           for (size_t i = 0; i < n; ++i) dys += a[i] != b[i], dyr += c[i] != d[i];
-          // ysum (decision 8): yr = fl(the routed sum + ys), fused and unfused, against the plain f32 add on the host
+          // ysum (one rounding of the sum): yr = fl(the routed sum + ys), fused and unfused, against the plain f32 add on the host
           // of the unfused step's yr and the GEMV's ys (b, d above)
           std::vector<uint32_t> e(n), f(n), g(n);
           for (size_t i = 0; i < n; ++i) {
@@ -470,7 +470,7 @@ static void bench_shfused(const std::string& fname, const std::string& rows_s) {
   cudaFree(dw), cudaFree(dx), cudaFree(hm), cudaFree(ws), cudaFree(P.d), cudaFree(shw);
 }
 
-// ---- altar-1's BF16 shared expert through attn's BF16 GEMV ----------------------------------------------------------
+// ---- the INT4 base model's BF16 shared expert through attn's BF16 GEMV ----------------------------------------------------------
 // A rank's slice: gate and up [512][6144] interleaved row by row (2i gate, 2i + 1 up: GemvOut::kSwiGLU's order),
 // down [6144][512]; 8 copies cycled so L2 (24 MB) holds none across steps. A step = the SwiGLU GEMV then the down
 // GEMV (f32 partials, as the ring all-reduces them). Bytes = the three matrices, 18.9 MB.

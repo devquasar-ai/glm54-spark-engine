@@ -3,7 +3,7 @@
 // blocks of one row: it gathers each block's entries into shared memory with cp.async, computes S = Q K^T
 // (m16n8k16, the 16 heads as M, 36 k-steps over q_lat ++ q_rope), the online softmax in f32 (P rounded to bf16),
 // and O += P V over the 512 latent dims (each warp owns 128). With splits > 1 the CTAs' (m, l, O) are merged by
-// a second kernel in split order. Structure from the DeepSeek engine's sparse_attn (no window, no sink).
+// a second kernel in split order. Structure from the upstream DeepSeek engine's sparse_attn (no window, no sink).
 #include <cmath>
 
 #include "attn/attn.h"
@@ -200,7 +200,7 @@ __global__ void __launch_bounds__(128) k_attn(AttnArgs a) {
 }
 
 // ---- k_attn_pf: the unsplit kernel (splits == 1: prefill, and decode pinned to one split), gathers pipelined -----
-// k_attn's arithmetic bit for bit with the gathers overlapped with the compute (docs/attention.md § 5, "Prefill
+// k_attn's arithmetic bit for bit with the gathers overlapped with the compute (docs/upstream/attention.md § 5, "Prefill
 // attention"). 8 warps; the block's 64 keys lie in 4 slots of 16 (ks rows 16s .. 16s + 15). Warp s (0-3) computes S
 // on slot s exactly as k_attn's warp s (the same 16 keys, the same MMAs, masking and reductions); the softmax state is
 // k_attn's, every warp computing it alike; P V is split over the 8 warps by 64 latent dims, each output element the

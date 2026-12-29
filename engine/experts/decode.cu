@@ -1,9 +1,9 @@
-// The decode expert step for 1-16 rows (docs/experts.md, "Decode"): two PDL kernels, templated on the layer's
+// The decode expert step for 1-16 rows (docs/upstream/experts.md, "Decode"): two PDL kernels, templated on the layer's
 // expert format F (FmtINT4, FmtBF16, FmtNVFP4: formats.cuh), chosen by the host from LayerW::fmt.
 //
 // k_up: a persistent grid walks tasks in a fixed order: a fused FP8 shared expert's if the layer has one (gate
 // and up strips of 8 channels: they need nothing from the router, so the first wave loads them before
-// griddepcontrol.wait; altar-1 has none), then for every expert of the union (the rows' picks, each read once,
+// griddepcontrol.wait; the INT4 base model has none), then for every expert of the union (the rows' picks, each read once,
 // in expert-id order) its gate and up strips. A task is one CTA: WK warps split K, each streams its blocks into
 // bf16 B fragments of m16n8k16 MMAs whose A rows are the step's rows (rows 8..15 in the upper half from 9 rows
 // on); the partials meet in shared memory and one warp a strip pair applies the per-tensor scales, rounds gate
@@ -564,7 +564,7 @@ __global__ void __launch_bounds__(128) k_down(Params a) {
       }
     }
   }
-  // ysum (glm53 decision 8): the shared expert's partial joins the routed experts' f32 sum after them, one add
+  // ysum (docs/upstream/DESIGN.md): the shared expert's partial joins the routed experts' f32 sum after them, one add
   // a value, yr = fl(sum routed + ys); ys is this thread's own write above (fused) or the shared GEMV's output
   if (a.ysum)
 #pragma unroll

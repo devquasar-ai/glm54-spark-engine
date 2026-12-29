@@ -1,4 +1,4 @@
-// Host-side helpers shared by the loader and the C++ checks (the DeepSeek engine's io.h): CRC32C, aligned buffers and
+// Host-side helpers shared by the loader and the C++ checks (the upstream DeepSeek engine's io.h): CRC32C, aligned buffers and
 // O_DIRECT reads of arbitrary (unaligned) byte ranges.
 #pragma once
 #if defined(__x86_64__)

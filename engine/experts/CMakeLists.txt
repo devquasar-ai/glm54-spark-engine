@@ -1,5 +1,5 @@
 # Routed experts (A3e): routing, the decode expert step, the prefill expert GEMMs; tests and bench. The bench
-# also times altar-1's BF16 shared expert through attn's BF16 GEMV (glmattn).
+# also times the INT4 base model's BF16 shared expert through attn's BF16 GEMV (glmattn).
 add_library(glm_experts STATIC route.cu decode.cu prefill.cu)
 target_include_directories(glm_experts PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 set_target_properties(glm_experts PROPERTIES CUDA_SEPARABLE_COMPILATION OFF)

@@ -1,5 +1,5 @@
-// The decode step's paced L2 prefetch (Options::l2pf; docs/engine.md, "The paced L2 prefetch"): the DeepSeek
-// engine's design (ds41f-4xgx10-switchless/engine/kernels/l2pf.cu). While a collective, or the attention, leaves DRAM
+// The decode step's paced L2 prefetch (Options::l2pf; docs/upstream/engine.md, "The paced L2 prefetch"): the DeepSeek
+// engine's design (engine/kernels/l2pf.cu there). While a collective, or the attention, leaves DRAM
 // idle, one warp on a side stream issues cp.async.bulk.prefetch.L2 of the weights the step reads next, 8 KiB chunks
 // at a token bucket's pace. It writes nothing the model reads, so no output changes.
 #include <algorithm>

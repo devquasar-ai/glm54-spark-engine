@@ -1,8 +1,8 @@
-"""The engine's per-rank attention-side weight layouts: the reference for the converter (docs/attention.md § 4,
+"""The engine's per-rank attention-side weight layouts: the reference for the converter (docs/upstream/attention.md § 4,
 "Layouts"). Every function is a lossless re-cut of the source tensors, except W_UK^T of an INT4 kv_b, which is
 served as its exact dequantisation (BF16, the contract's weight bit for bit).
 
-altar-1 serves two formats here (docs/attention.md § 2):
+the INT4 base model serves two formats here (docs/upstream/attention.md § 2):
 
 * BF16 (q_a, kv_a, the indexer's wk/wq_b/weights_proj, the dense MLPs, and q_b/kv_b/o_proj of layers 0-3, 77, 78):
   row-major [N][K] bf16, re-cut by rows or columns. bf16 values are numpy uint16 bit patterns here.
@@ -10,7 +10,7 @@ altar-1 serves two formats here (docs/attention.md § 2):
 * INT4 (q_b, kv_b, o_proj of layers 4-76): compressed-tensors `pack-quantized`, group 32 along K, asymmetric.
   Canonical (the checkpoint): weight_packed I32 [N][K/8] (k = 8j + i at bits 4i of word j), weight_scale BF16
   [N][K/32], weight_zero_point I32 [N/8][K/32] (row n = 8j + i at bits 4i of word j). Stored nibbles carry +8
-  (q = nib - 8, z = znib - 8), so q - z = nib - znib. The weight (docs/model.md § 4.2, compressed-tensors'
+  (q = nib - 8, z = znib - 8), so q - z = nib - znib. The weight (docs/upstream/model.md § 4.2, compressed-tensors'
   `_dequantize`): W(n, k) = bf16_rne((nib(n, k) - znib(n, k / 32)) * s(n, k / 32)), one rounding.
   Engine INT4 tile: blocks of 8 rows x 512 k, 2368 bytes, block (n8, b) at byte ((n8 * K / 512) + b) * 2368;
   lane l = 4g + t holds row n = 8 n8 + g; unit jj (0..3) is k = 512 b + 128 jj .. + 127, in which the lane's 32
@@ -19,9 +19,9 @@ altar-1 serves two formats here (docs/attention.md § 2):
     scales  at 2048 + 32 g + 16 (t >> 1) + 2 (2 jj + q): bf16 s(n, 16 b + 4 jj + 2 q + (t >> 1)): 256 B
     zero pts at 2304 + 8 g + 4 (t >> 1) + jj, nibble q (low = q 0): znib of the same group: 64 B
   (lanes t and t ^ 1 share their group: 16 values of a 64-k chunk lie in one group of 32). The values are the
-  expert block of docs/reuse.md § 2.3 (NVFP4's value order), so one packer serves both.
+  expert block of docs/upstream/reuse.md § 2.3 (NVFP4's value order), so one packer serves both.
 
-glm53's FP8 (zai's format: codes e4m3 [N][K] (uint8 here), weight_scale_inv f32 [ceil(N/128)][K/128];
+the FP8 base engine's FP8 (zai's format: codes e4m3 [N][K] (uint8 here), weight_scale_inv f32 [ceil(N/128)][K/128];
 W = e4m3 * scale) is kept for the kernels' FP8 path and its tests: tiles [N/8][K/64][32 lanes][16 B]; lane 4g + t
 holds row 8i + g, k = 64j + 16t + b at byte b; scales f32 [N/rs][K/ks] so that every 8-row x 64-k chunk of a tile
 lies in one of zai's blocks.
@@ -202,7 +202,7 @@ def int4_w_uv(kvb, r):
 
 def int4_w_uk(kvb, r):
     """W_UK^T of rank r's heads from an INT4 kv_b: the contract's dequantised weight (bf16) of rows 448H .. +191,
-    transposed as bf16_w_uk: the groups of 32 run along the output there (docs/reuse.md § 3)"""
+    transposed as bf16_w_uk: the groups of 32 run along the output there (docs/upstream/reuse.md § 3)"""
     rows = int4_cat([int4_rows(kvb, 448 * H, NOPE) for H in range(HEADS * r, HEADS * (r + 1))])
     w = int4_dequant(*rows).reshape(HEADS, NOPE, KL)
     return np.ascontiguousarray(w.transpose(0, 2, 1).reshape(HEADS * KL, NOPE))

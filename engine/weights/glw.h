@@ -1,16 +1,15 @@
-// The per-rank weight file (".glw"): one rank's slice of every tensor altar-1's engine uses, in the formats and
-// tile layouts the kernels read, laid out so a loader can stream it into one device arena with large O_DIRECT
-// reads. The DeepSeek engine's .dsw container (ds41f-4xgx10-switchless/engine/weights/dsw.h), this engine's
-// own copy: a new magic, dtypes, layouts and TOC fields. Format, plan and tools: docs/layout.md.
+// The weight file of one rank (".glw"): its slice of every tensor, already in the byte order the kernels read, so that loading is one
+// pass of large direct reads into one GPU allocation. engine/weights/glm54.py writes the files (through glw.py, which mirrors the structs
+// here field by field), loader.h reads them. Any change to a struct, a layout or their meaning needs a new kVersion or kMagic: a
+// file of the old form must be refused, not misread.
+// The upstream format is described in docs/upstream/layout.md; GLM-5.4's files use the layouts Natural, ExpertPool, Bf16Tile and Nvfp4Tile.
 //
 //   [0, 4096)                 Header
 //   [toc_offset, ...)         n_tensors TocEntry records (512 B each), padded to 4 KiB
 //   [data_offset, file_bytes) tensors, each starting on a 4 KiB boundary, zero-padded to 4 KiB
 //
-// Device address of a tensor = arena + (entry.offset - header.data_offset). Reserved entries (the routed experts
-// until they are filled) have no data: offset 0, bytes 0, flag kReserved, and reserve_bytes says what the fill
-// will add. They are the last entries, so filling them appends to the file and leaves every other byte in place.
-// glw.py writes this format (the Python side mirrors these structs field by field).
+// Device address of a tensor = arena + (entry.offset - header.data_offset). Reserved entries (experts not filled in yet) have no
+// data: offset 0, bytes 0, flag kReserved. GLM-5.4's converter writes none.
 #pragma once
 #include <cstdint>
 #include <cstdio>
@@ -19,7 +18,7 @@
 
 namespace glw {
 
-// GLM-5.4's own magic (altar-1's was ALTR1W01): an engine of either kit refuses the other's files.
+// GLM-5.4's own magic: this engine and the upstream ones refuse each other's files.
 constexpr char kMagic[8] = {'G', 'L', 'M', '5', '4', 'W', '0', '1'};
 constexpr uint32_t kVersion = 1;
 constexpr uint64_t kAlign = 4096;
@@ -54,7 +53,7 @@ enum class SliceKind : uint32_t {
   Replicated = 1,  // the whole source
   Rows = 2,        // a contiguous run of rows of one source
   Cols = 3,        // a contiguous run of columns of one source
-  Recut = 4,       // pieces of several sources, or rows transposed / interleaved (docs/layout.md, the plan table)
+  Recut = 4,       // pieces of several sources, or rows transposed / interleaved (docs/upstream/layout.md, the plan table)
   Generated = 5,   // computed, not read (the RoPE table)
   Reserved = 6,    // no data yet (routed experts)
 };
@@ -73,7 +72,7 @@ inline const char* kind_name(SliceKind k) {
 // How a tensor's bytes are arranged. `shape` stays the natural (logical) shape.
 enum class Layout : uint32_t {
   Natural = 0,  // row-major
-  // FP8 e4m3 [N][K], N % 8 == 0, K % 64 == 0, the attention GEMV's tile (docs/attention.md § 2,
+  // FP8 e4m3 [N][K], N % 8 == 0, K % 64 == 0, the attention GEMV's tile (docs/upstream/attention.md § 2,
   // engine/attn/tools/pack.py tiles()): [N/8][K/64][32 lanes][16 B]; lane 4g + t holds row 8i + g,
   // k = 64j + 16t + b at byte b: byte (n, k) at ((n/8)*(K/64) + k/64)*512 + (4*(n%8) + (k%64)/16)*16 + k%16.
   T64 = 1,
@@ -82,7 +81,7 @@ enum class Layout : uint32_t {
   // 16q + b: byte (n, k) at (((n/8)*(K/128) + k/128)*32 + 4*(n%8) + (k%64)/16)*32 + 16*((k%128)/64) + k%16.
   T128 = 2,
   // Routed experts: one entry an expert, its gate, up and down matrices back to back, each in the expert kernels'
-  // 8-row x 512-k blocks of its own format (experts/layout.h pack_nvfp4 / pack_s3). A layer's 256 expert entries
+  // 8-row x 512-k blocks of its own format (experts/layout.h pack_nvfp4). A layer's 256 expert entries
   // are contiguous (every matrix is a multiple of 4 KiB), so they form the layer's pool from expert 0's entry on;
   // the layer's desc entry (gx::MatDesc [256][3]) holds offsets relative to it.
   ExpertPool = 3,
@@ -113,9 +112,9 @@ inline const char* layout_name(Layout l) {
 }
 
 // The routed experts' formats (experts/experts.h Fmt). An expert entry's (and its layer's desc entry's) `fmt` is
-// one nibble a matrix: gate | up << 4 | down << 8 (a layer is single-format: altar-1 stores INT4 = 0x222 on layers
+// one nibble a matrix: gate | up << 4 | down << 8 (a layer is single-format: the INT4 base model stores INT4 = 0x222 on layers
 // 4-76 and BF16 = 0x333 on 3, 77, 78; NVFP4 = 0 is kept for the MTP layer's option); every other entry has None.
-// 1 was GLM-5.3's S3, retired: readers refuse it as any unknown nibble.
+// 1 was the base engine's S3, retired: readers refuse it as any unknown nibble.
 enum class ExpertFmt : uint32_t { NVFP4 = 0, INT4 = 2, BF16 = 3, None = 0xFFFFFFFFu };
 inline uint32_t expert_matrix_fmt(uint32_t tag, int m) { return (tag >> (4 * m)) & 15; }  // m: 0 gate, 1 up, 2 down
 
@@ -126,7 +125,7 @@ enum Flags : uint32_t {
                      // for an interleaved gate/up pair
   kInterleaved = 8,  // gate/up rows interleaved (2i gate, 2i+1 up): the SwiGLU GEMV's input
   kDequant = 16,     // BF16 dequantised from INT4 by the contract's rule, bf16_rne((q - z) * s): W_UK^T of layers
-                     // 4-76 (docs/model.md § 4.2); exact, not lossy
+                     // 4-76 (docs/upstream/model.md § 4.2); exact, not lossy
 };
 
 struct Header {

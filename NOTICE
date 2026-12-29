@@ -8,6 +8,8 @@ repositories, are kept in docs/upstream/NOTICE.
   16.0.0, Copyright Unicode, Inc., under the Unicode License v3 (https://www.unicode.org/license.txt).
 - frontend/src/encoding.rs: a port to Rust of the chat template of zai-org/GLM-5.4; its output parser follows the rules of vLLM's
   GLM parser (Apache-2.0).
+- bench/data/: questions of GSM8K (Copyright (c) 2021 OpenAI, MIT), HumanEval (Copyright (c) OpenAI, MIT) and MMLU-Pro (TIGER-Lab, MIT;
+  https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro). bench/README.md says which.
 - docs/upstream/: the upstream engine's own notes.
 - Fetched at build time under their own licences: the Rust crates of frontend/Cargo.lock.
 

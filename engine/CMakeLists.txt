@@ -5,7 +5,7 @@ if(NOT DEFINED CMAKE_CUDA_COMPILER AND EXISTS /usr/local/cuda-13.0/bin/nvcc)
   set(CMAKE_CUDA_COMPILER /usr/local/cuda-13.0/bin/nvcc)
 endif()
 set(GPU_ARCH 121 CACHE STRING "121: GB10 (Spark); 120: RTX PRO 6000, single-GPU kernel tests only")
-# Block-scaled MMA needs the arch-specific target: compute_121a/sm_121a (see docs/findings.md#tensor-cores).
+# Block-scaled MMA needs the arch-specific target: compute_121a/sm_121a (see docs/upstream/findings.md#tensor-cores).
 set(CMAKE_CUDA_ARCHITECTURES OFF)
 project(glm54 LANGUAGES CXX CUDA)
 
@@ -32,3 +32,23 @@ endforeach()
 foreach(dir server comm model)
   configure_file(${CMAKE_CURRENT_SOURCE_DIR}/../fleet/example.conf ${CMAKE_BINARY_DIR}/${dir}/fleet.conf COPYONLY)
 endforeach()
+
+# Tests that need no other Spark and no model: `ctest --test-dir BUILD`; tools/test.sh runs these and the rest.
+enable_testing()
+find_package(CUDAToolkit REQUIRED)
+foreach(t evict lookup image disk)
+  add_executable(${t}_test server/tests/${t}_test.cpp)
+  target_link_libraries(${t}_test PRIVATE CUDA::cudart_static)
+endforeach()
+target_sources(disk_test PRIVATE server/disk.cpp)
+# they write into the build folder, not /tmp: the files are opened with O_DIRECT, which a memory file system refuses
+set(T ${CMAKE_BINARY_DIR}/test-files)
+file(MAKE_DIRECTORY ${T})
+add_test(NAME evict COMMAND evict_test)
+add_test(NAME lookup COMMAND lookup_test)
+add_test(NAME image COMMAND image_test)
+set_tests_properties(image PROPERTIES ENVIRONMENT "TMPDIR=${T}")
+add_test(NAME disk COMMAND disk_test ${T})
+add_test(NAME weight_file_rank COMMAND glw_rank_test ${T})
+add_test(NAME ring_segments COMMAND python3 -I ${CMAKE_CURRENT_SOURCE_DIR}/comm/tests/seg_model.py)
+add_test(NAME ring_races COMMAND python3 -I ${CMAKE_CURRENT_SOURCE_DIR}/comm/tests/race_model.py)

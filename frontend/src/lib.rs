@@ -1,4 +1,4 @@
-//! dsgb10 front-end: tokeniser, chat encoding, OpenAI-compatible server and the rank-0 protocol.
+//! The front end of the GLM-5.4 engine: tokeniser, chat encoding, OpenAI-compatible server and the rank-0 protocol.
 
 pub mod encoding;
 pub mod engine;

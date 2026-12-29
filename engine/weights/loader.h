@@ -1,5 +1,5 @@
 // Loading a rank's .glw file into one device arena: O_DIRECT reads by several threads into pinned staging buffers
-// (two per thread), each copied to the device while the next is read (the DeepSeek engine's loader). Reserved
+// (two per thread), each copied to the device while the next is read (the upstream DeepSeek engine's loader). Reserved
 // entries (routed experts not yet filled) take no arena space and have data == nullptr.
 #pragma once
 #include <cstdint>

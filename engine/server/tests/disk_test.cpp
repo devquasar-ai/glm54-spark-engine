@@ -14,7 +14,7 @@ int main(int argc, char** argv) {
   auto size = [&] { struct stat s{}; return stat((b + ".spill").c_str(), &s) == 0 ? (long)(s.st_size / kPage) : -1l; };
   auto same = [&](srv::Disk& d, int n) {
     for (int p = 0; p < n; ++p) {
-      d.read_page(p);  // stops the process on a wrong hash
+      if (!d.read_page(p)) return false;
       for (size_t i = 0; i < kPage; ++i) if (((uint8_t*)d.staging())[i] != (uint8_t)(p * 7 + 1)) return false;
     }
     return true;
@@ -30,7 +30,14 @@ int main(int argc, char** argv) {
   want(srv::Disk::kept_check(b, kRun, kPage, 60, &n, &why) == 7 && n == 12, "the grown file is kept");
   { srv::Disk d(b, 3, kPage, 12, kRun); want(size() == 3 && same(d, 3), "cut: the first pages back"); d.keep(8); }
   want(srv::Disk::kept_check(b, kRun, kPage, 60, &n, &why) == 8 && n == 3, "the cut file is kept");
-  { srv::Disk d(b, 3, kPage, 3, kRun); }
+  {
+    srv::Disk d(b, 3, kPage, 3, kRun);
+    std::FILE* f = std::fopen((b + ".spill").c_str(), "r+b");  // one byte of page 1 changed behind its back
+    std::fseek(f, kPage + 100, SEEK_SET), std::fputc(0xff, f), std::fclose(f);
+    want(d.read_page(0) && !d.read_page(1) && d.read_page(2), "a damaged page is reported, the others still read");
+    fill(d, 1);
+    want(d.read_page(1), "and can be written again");
+  }
   want(size() == -1, "without keep the file goes");
   return bad != 0;
 }

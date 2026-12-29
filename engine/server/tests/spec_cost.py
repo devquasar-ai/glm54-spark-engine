@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The gate's cost model from a server log (docs/serving.md, "Drafts"): rank 0's log of a ring_job.sh spec phase (or
+"""The gate's cost model from a server log (docs/upstream/serving.md, "Drafts"): rank 0's log of a ring_job.sh spec phase (or
 of g8_job.sh runs) holds, per server start, its "drafts:" line and its runs' "serve: run of N: S steps in T ms, M ms
 a step (median), ..." lines. For one-session runs of at least MIN steps (default 8) this takes the median step time
 of each start, labelled by its drafts (off, k forced, the gate), and fits the verify step's cost c(k) = c1 + k * drow

@@ -19,10 +19,10 @@ Measured on the same four Sparks as our [vLLM recipe](https://github.com/devquas
 
 | | This engine | vLLM recipe |
 |---|---:|---:|
-| One user, with drafts | 24-27 tok/s for stories, 30-36 for explanations and code, 39-50 when copying text | 21.5 tok/s |
-| One user, without drafts | 21 tok/s | 12.3 tok/s |
-| Reading a prompt of about 4,000 tokens | about 660 tok/s | about 330 tok/s |
-| Reading a prompt of about 505,000 tokens | 525 tok/s (16 min) | not possible (262,144 at most) |
+| Token generation (Gen), one user, with drafts | 24-27 tok/s for stories, 30-36 for explanations and code, 39-50 when copying text | 21.5 tok/s |
+| Gen, one user, without drafts | 21 tok/s | 12.3 tok/s |
+| Prompt processing (PP), prompt of about 4,000 tokens | about 660 tok/s | about 330 tok/s |
+| PP, prompt of about 505,000 tokens | 525 tok/s (16 min) | not possible (262,144 at most) |
 | Longest conversation | 524,288 tokens | 262,144 tokens |
 | Start | about 25 s | about 6 min |
 
@@ -73,7 +73,7 @@ Both SSD limits can be changed: [docs/SETUP.md](docs/SETUP.md).
 - **Drafts from the conversation itself:** when text repeats, as in code edits, the tokens that followed last time are the drafts.
 - **Weights load while the network is busy:** the next weights are brought into the GPU's L2 cache while the Sparks exchange data.
 - **Balanced network paths:** both PCIe paths of each Spark's network chip carry the same load.
-- **Prompts are read 4,096 tokens at a time,** at about twice the speed of our vLLM recipe.
+- **Prompts are processed 4,096 tokens at a time,** at about twice the PP of our vLLM recipe.
 
 ### Server
 - OpenAI-compatible `/v1/chat/completions` with streaming, reasoning and tool calls.
@@ -96,6 +96,11 @@ tools/install.sh                 # build, and copy to the four Sparks
 ```
 
 [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) explains how the engine was built and checked.
+
+## Test it
+- `tools/test.sh`: every test that needs no Spark; `--gpu` adds the kernels' tests on an RTX PRO 6000.
+- [`bench/`](bench/README.md): the standard test of a running server: basic use, pictures and tools, PP and Gen for one and for many
+  users, drafts, the KV cache, and quality in maths, knowledge, code and discussions. `compare.py` shows what differs between two versions.
 
 ## Licence
 MIT ([LICENSE](LICENSE)); third-party material is listed in [NOTICE](NOTICE). The model has its own licence, and no weights are included here.

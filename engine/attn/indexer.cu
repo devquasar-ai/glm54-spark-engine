@@ -754,7 +754,7 @@ __global__ void __launch_bounds__(kCT) k_sel_compact(SelArgs a) {
 // keys above and equal to u*; a write pass compacts each chunk in position order at its prefix offset and clears
 // the histograms. Every pass recomputes the thresholds from the histograms. (A single compaction launch with the
 // first level counted while scoring was slower at decode: its last CTA's selection is a serial tail; see
-// docs/attention.md.)
+// docs/upstream/attention.md.)
 constexpr int kDecPrm = kOffCand;  // decode params: u*, keys equal to it taken; then the chunks' (above, equal)
 
 // The threshold (u*, the count above it) after pass `pass` (1..3) from a row's histograms.

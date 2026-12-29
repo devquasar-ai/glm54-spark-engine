@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <cstdio>
 #include <cstring>
 #include <ctime>
 
@@ -126,21 +127,23 @@ Disk::~Disk() {
   if (stat((base_ + ".index").c_str(), &s) != 0) unlink(path_.c_str());
 }
 
-void Disk::write_page(int p) {
+bool Disk::write_page(int p) {
   if (p < 0 || p >= pages_) die("disk tier: page %d of %d", p, pages_);
   hash_[p] = hash64(stage_, page_bytes_);
   if (!io_all(true, fd_, stage_, page_bytes_, (off_t)p * (off_t)page_bytes_))
-    die("disk tier: writing page %d of %s: %s", p, path_.c_str(), std::strerror(errno));
+    return std::fprintf(stderr, "disk tier: writing page %d of %s: %s\n", p, path_.c_str(), std::strerror(errno)), false;
+  return true;
 }
 
-void Disk::read_page(int p) {
+bool Disk::read_page(int p) {
   if (p < 0 || p >= pages_) die("disk tier: page %d of %d", p, pages_);
   if (!io_all(false, fd_, stage_, page_bytes_, (off_t)p * (off_t)page_bytes_))
-    die("disk tier: reading page %d of %s: %s", p, path_.c_str(), std::strerror(errno));
+    return std::fprintf(stderr, "disk tier: reading page %d of %s: %s\n", p, path_.c_str(), std::strerror(errno)), false;
   const uint64_t h = hash64(stage_, page_bytes_);
   if (h != hash_[p])
-    die("disk tier: page %d of %s came back different from what was written (%016llx, not %016llx)", p, path_.c_str(),
-        (unsigned long long)h, (unsigned long long)hash_[p]);
+    return std::fprintf(stderr, "disk tier: page %d of %s came back different from what was written (%016llx, not %016llx)\n",
+                        p, path_.c_str(), (unsigned long long)h, (unsigned long long)hash_[p]), false;
+  return true;
 }
 
 void Disk::keep(uint64_t gen) {

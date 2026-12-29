@@ -1,6 +1,6 @@
 // Host-side: the canonical expert tensors (as the checkpoint stores them) and the engine's block layout
-// (experts.h). The packers here are the specification the converter follows (docs/experts.md section 2;
-// engine/weights/int4_pack.py is its Python port, tested byte for byte against these); the readers decode a
+// (experts.h). The packers here are the specification the converter follows (docs/upstream/experts.md section 2;
+// engine/weights/glm54.py is its Python port for NVFP4 and unpacks every matrix again); the readers decode a
 // packed matrix independently of the kernels, and canon_* read the checkpoint's own tensors.
 #pragma once
 #include <cstdint>
@@ -19,16 +19,16 @@ namespace gx {
 }
 
 // ---- canonical tensors --------------------------------------------------------------------------------------
-// NVFP4 (model.md 5.2): w [N][K/2] (low nibble = even k), s [N][K/16] e4m3, s2 f32.
+// NVFP4 (docs/upstream/model.md 5.2): w [N][K/2] (low nibble = even k), s [N][K/16] e4m3, s2 f32.
 //   W(n, k) = e2m1(nibble(n, k)) * e4m3(s[n][k / 16]) * s2
-// INT4 (compressed-tensors pack-quantized, group 32 along K, asymmetric; altar-1's layers 4-76):
+// INT4 (compressed-tensors pack-quantized, group 32 along K, asymmetric; the INT4 base model's layers 4-76):
 //   wp = weight_packed I32 [N][K/8] read as bytes [N][K/2] (little-endian: value k = 8 j + i at bits 4 i of word
 //        j, so byte k / 2, low nibble = even k: NVFP4's byte order), the stored nibble u = q + 8;
 //   s  = weight_scale BF16 [N][K/32];
 //   zp = weight_zero_point I32 [N/8][K/32]: the zero point of row n, group c at bits 4 (n % 8) of word
 //        (n / 8, c), the stored nibble u_z = z + 8;
 //   W(n, k) = bf16((u - u_z) * s[n][k / 32]), the product rounded once to nearest even (i4_value_bits): what
-//   compressed-tensors' dequantize computes (docs/findings.md A0).
+//   compressed-tensors' dequantize computes (docs/upstream/findings.md A0).
 // BF16 (layers 3, 77 and the MTP layer 78): w [N][K] bf16 bits, W(n, k) = w[n][k].
 inline int q4_nibble(const uint8_t* w, int K, int n, int k) { return (w[(size_t)n * (K / 2) + k / 2] >> (4 * (k & 1))) & 15; }
 inline int i4_zp(const uint32_t* zp, int K, int n, int c) { return (zp[(size_t)(n / 8) * (K / 32) + c] >> (4 * (n % 8))) & 15; }
@@ -183,7 +183,7 @@ inline bool desc_ok(const MatDesc& d, uint32_t fmt) {
 }
 // A matrix's scale fields as stored in its blocks: NVFP4's e4m3 bytes may not be the NaN (low 7 bits 0x7F) and must
 // be positive (the FP4 tensor-core path reads them as ue4m3); INT4's bf16 scales must be finite and positive (the
-// checkpoint's all are: docs/findings.md A0). BF16 has none. Returns the number of bad fields.
+// checkpoint's all are: docs/upstream/findings.md A0). BF16 has none. Returns the number of bad fields.
 inline size_t scale_bytes_check(const uint8_t* m, uint32_t fmt, int N, int K) {
   if (!fmt_known(fmt)) layout_die("scale_bytes_check", fmt);
   if (fmt == kBF16) return 0;

@@ -1,14 +1,16 @@
-// The attention side of altar-1 (GLM-5.3's math, docs/model.md) for one rank at TP=4 (16 of the 64 heads),
-// sm_121a: the projections in BF16 and compressed-tensors INT4 (group 32, asymmetric; glm53's FP8 kept), BF16
-// activations, f32 accumulation, norms, RoPE, the cache writes, the DSA indexer (f32 scores, exact top-2048),
-// absorbed sparse MLA attention, and the head and dense MLP GEMVs.
-// Layouts, the per-rank split and the measurements: docs/attention.md. The math: docs/model.md § 2.
+// The attention side of GLM-5.4 for one rank (16 of the 64 heads): the matrix products of the projections, norms, RoPE, cache
+// writes, the search for the 2,048 best keys (the "indexer"), attention over them, the output head and the dense MLPs.
+// The attention over a cache split between the ranks is in shard_attn.h; that is what the engine runs. sparse_attn (here) reads a
+// full copy of the cache and is kept as the reference for its tests.
 //
-// Rows are query tokens. Every row carries its absolute position (pos[r]) and its session's cache slot
-// (slot[r]; a null table: every row in slot 0). A session's rows are consecutive and ascend in position, so
-// one call serves a decode step (1-16 rows, any mix of sessions), a verify step, or a prefill chunk. Every
-// row computes, bit for bit, what it computes in any other call (no result depends on which other rows share
-// the call). bf16 values are passed as uint16_t bit patterns. Everything is asynchronous on the stream.
+// Weight formats: GLM-5.4 uses kNVFP4 for the projections and kBF16T for W_UK, the indexer and the head. kINT4 and kFP8 belong to the
+// models of the upstream engine; the kernels still take them and attn_tests covers them.
+// The math is described in docs/upstream/model.md § 2, layouts and measurements in docs/upstream/attention.md.
+//
+// Rows are query tokens. Every row carries its absolute position (pos[r]) and its session's cache slot (slot[r]; a null
+// table: every row in slot 0). A session's rows are consecutive and ascend in position, so one call serves a decode step
+// (1-16 rows of any sessions), a verify step, or a prefill chunk. Every row computes, bit for bit, what it computes in any
+// other call. bf16 values are passed as uint16_t bit patterns. Everything is asynchronous on the stream.
 #pragma once
 #include <cstddef>
 #include <cstdint>
@@ -16,7 +18,7 @@
 
 namespace glm {
 
-// ---- the model (config.json of zai-org/GLM-5.3) and the split at TP=4 -----------------------------------
+// ---- the model (config.json of GLM-5.4) and the split at TP=4 -----------------------------------
 inline constexpr int kTP = 4;
 inline constexpr int kDim = 6144;           // hidden
 inline constexpr int kHeadsAll = 64;
@@ -48,7 +50,7 @@ constexpr bool full_indexer(int l) { return ((l - 2 > 0 ? l - 2 : 0) % 4) == 0; 
 // the full layer whose top-k layer l uses (itself when full)
 constexpr int index_source(int l) { return full_indexer(l) ? l : index_source(l - 1); }
 
-// ---- this rank's x-projection: one BF16 GEMV of the normed layer input (docs/attention.md § 2) ----------
+// ---- this rank's x-projection: one BF16 GEMV of the normed layer input (docs/upstream/attention.md § 2) ----------
 // Rank r's rows, in order: q_a rows [512r, +512), kv_a latent rows [128r, +128), kv_a rope rows [512+16r, +16),
 // and on full-indexer layers the indexer's wk rows [32r, +32). After the all-gather the four ranks' blocks lie
 // in rank order: [rows][4][kXRows] (shared layers: kXRowsShared, the same without wk).
@@ -57,14 +59,14 @@ inline constexpr int kXRowsShared = kXQa + kXKv + kXRope;  // 656
 inline constexpr int kXRows = kXRowsShared + kXWk;         // 688
 
 // ---- GEMV (1..16 rows) and GEMM (prefill) over BF16, INT4 and FP8 weights ------------------------------------
-// y[r][n] = sum_k x[r][k] W[n][k], x bf16 [rows][ldx]. Every segment names its weight format (docs/attention.md § 2):
+// y[r][n] = sum_k x[r][k] W[n][k], x bf16 [rows][ldx]. Every segment names its weight format (docs/upstream/attention.md § 2):
 //  * kBF16: row-major [N][K] bf16 (no scales).
-//  * kINT4: altar-1's compressed-tensors INT4 (group 32 along K, asymmetric) in the engine tile: blocks of 8 rows x
-//    512 k, 2,368 bytes, block (n8, b) at ((n8 * K / 512) + b) * 2368 (tools/pack.py `int4_tiles`: the values as the
+//  * kINT4: the INT4 base model's compressed-tensors INT4 (group 32 along K, asymmetric) in the engine tile: blocks of 8 rows x
+//    512 k, 2,368 bytes, block (n8, b) at ((n8 * K / 512) + b) * 2368 (engine/attn/tools/pack.py `int4_tiles`: the values as the
 //    checkpoint's nibbles (+8 kept), the bf16 scales and the zero-point nibbles of the lanes' groups beside them).
-//    The weight is the contract's W = bf16_rne((nib - znib) * s) (docs/model.md § 4.2), computed per element in the
+//    The weight is the contract's W = bf16_rne((nib - znib) * s) (docs/upstream/model.md § 4.2), computed per element in the
 //    kernel: nibbles to bf16 128 + u exactly, an exact bf16 subtraction, one bf16 multiply (round to nearest even).
-//  * kFP8: glm53's FP8 tiles [N/8][K/64][32 lanes][16 B] (lane (g, t) holds row 8i+g, k = 64j + 16t + b at byte b),
+//  * kFP8: the FP8 base engine's FP8 tiles [N/8][K/64][32 lanes][16 B] (lane (g, t) holds row 8i+g, k = 64j + 16t + b at byte b),
 //    e4m3 values, f32 scales [N/rs][K/ks] (rs, ks in {16, 64, 128}).
 // Accumulation: bf16 x bf16 MMAs with f32 accumulation. BF16 and INT4: the four MMAs of each 64-k chunk accumulate
 // straight into the sum, k in order, so **an INT4 GEMV's output equals the BF16 GEMV's on the dequantised matrix bit
@@ -122,7 +124,7 @@ struct GemvIw {
 };
 void gemv(const uint16_t* x, int ldx, int rows, int K, const GemvSeg* segs, int nseg, GemvOut out, int splitk,
           cudaStream_t s, bool pdl = false, const GemvIw* iw = nullptr);
-// glm53's form, kept while the runner is adapted: segments whose fmt is kNone are taken as FP8 (fp8) or BF16.
+// the FP8 base engine's form, kept while the runner is adapted: segments whose fmt is kNone are taken as FP8 (fp8) or BF16.
 void gemv(bool fp8, const uint16_t* x, int ldx, int rows, int K, const GemvSeg* segs, int nseg, GemvOut out,
           int splitk, cudaStream_t s, bool pdl = false, const GemvIw* iw = nullptr);
 // bench knob: the GEMV launch shape (-1, the default: by shape and format; outputs never depend on it).
@@ -156,7 +158,7 @@ void gemm_raster(int gm);
 void gemm_bf16(const uint16_t* x, int ldx, int rows, int K, const GemvSeg* segs, int nseg, GemvOut out, int splitk,
                cudaStream_t s, bool pdl = false);
 // An INT4 tile [N][K] -> the contract's bf16 weight, row-major [N][K] (ld elements a row) or, tiled, kBF16T (ld
-// unused): the GEMV's dequantisation element for element (attn_tests A, D, R: = tools/pack.py int4_dequant =
+// unused): the GEMV's dequantisation element for element (attn_tests A, D, R: = engine/attn/tools/pack.py int4_dequant =
 // compressed-tensors' decompress). gemm() uses the tiled form for its INT4 scratch.
 // NVFP4 tiles -> v * s in bf16, exactly (without weight_scale_2), row-major or kBF16T
 void dequant_nvfp4(const void* tiles, int N, int K, uint16_t* out, size_t ld, cudaStream_t s, bool pdl = false,
@@ -170,7 +172,7 @@ void rmsnorm(const uint16_t* x, int ldx, const uint16_t* w, float eps, int D, ui
              cudaStream_t s, bool pdl = false);
 
 // RoPE table: [max_pos][32] u32, bf16 cos in the low half, bf16 sin in the high (rotary.forward's values:
-// fp32 angle p * inv_freq, cos/sin in fp32, rounded to bf16). Built by tools/rope_table.py with torch itself
+// fp32 angle p * inv_freq, cos/sin in fp32, rounded to bf16). Built by engine/attn/tools/rope_table.py with torch itself
 // (a double-precision host build differs from torch's in 29 of 2^20 x 32 x 2 values) and uploaded.
 
 // The cache of one layer: entry [slot][pos] = 576 bf16 (latent after kv_a_layernorm, then k_rope after RoPE,
