@@ -4,6 +4,9 @@ A C++/CUDA inference engine that runs [GLM-5.4](https://huggingface.co/zai-org/G
 OpenAI-compatible API. It uses the 4-bit weights of
 [DevQuasar/zai-org.GLM-5.4-NVFP4](https://huggingface.co/DevQuasar/zai-org.GLM-5.4-NVFP4).
 
+> **Experimental.** It is tested on one set of four DGX Sparks, and a standard quality benchmark against vLLM is still to be done.
+> See [docs/RESULTS.md](docs/RESULTS.md) for what has been measured.
+
 It is built on the engines published in
 **[MiaAI-Lab/DeepSeek-V4.1-Flash-1214-4x-DGX-Sparks](https://github.com/MiaAI-Lab/DeepSeek-V4.1-Flash-1214-4x-DGX-Sparks)**, which gave us
 the idea and most of the foundation: the ring communication, the expert kernels, the server and the front end. That work goes back to
