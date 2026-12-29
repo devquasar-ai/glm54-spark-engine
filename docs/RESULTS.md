@@ -1,0 +1,91 @@
+# Measured results, version 0.3.0
+
+Measured on 2026-12-28 on four DGX Sparks in a ring, with the 4-bit weights and images enabled. "Before" is version 0.2.0, rebuilt and
+run on the same Sparks with the same prompts. One start of the server differs from the next by 3-6 %, so smaller differences mean nothing.
+
+## One user, by task
+
+| Task | 0.2.0 | 0.3.0 | Gain |
+|---|---:|---:|---:|
+| Story, topic 1 (200 tokens) | 23.8 tok/s | 24.6 tok/s | +3 % |
+| Story, topic 2 | 25.1 | 26.7 | +6 % |
+| Story, topic 3 | 24.0 | 23.7 | -1 % |
+| Story, topic 4 | 25.1 | 26.8 | +7 % |
+| Story of 500 tokens | 24.0 | 25.5 | +6 % |
+| Explanation | 26.7 | 30.0 | +12 % |
+| List of facts | 30.7 | 36.5 | +19 % |
+| New code | 28.7 | 33.6 | +17 % |
+| Editing code | 40.4 | 47.3 | +17 % |
+| Copying text | 42.1 | 49.7 | +18 % |
+
+The engine drafts the next tokens and checks them together, so speed depends on how predictable the text is. Without drafts it writes
+about 21 tok/s, whatever the text.
+
+Unchanged from 0.2.0: reading a 4,096-token prompt (656 and 657 tok/s) and six conversations together (44.8 and 44.5 tok/s).
+
+## Several users at once
+
+Every user asks for a 200-token story, all at the same moment. "Together" counts from the first token of any user.
+
+| Users | Each | Together | First token | All done |
+|---:|---:|---:|---:|---:|
+| 1 | 25.2 tok/s | 25.4 tok/s | 0.6 s | 8.5 s |
+| 2 | 17.8 | 35.6 | 1.1 s | 12.3 s |
+| 4 | 11.3 | 44.2 | 2.2 s | 20.3 s |
+| 8 | 7.2 | 49.3 | 4.3 s | 36.8 s |
+| 16 | 3.6 | 51.1 | 8.3 s | 63.6 s |
+| 23 | 2.7 | 50.7 | 12.1 s | 94.9 s |
+| 32 | 1.8 | 52.4 | 16.4 s | 127.8 s |
+
+The same with prompts of about 700 tokens:
+
+| Users | Each | Together | First token | All done |
+|---:|---:|---:|---:|---:|
+| 1 | 25.6 tok/s | 25.7 tok/s | 1.6 s | 9.4 s |
+| 2 | 17.7 | 35.2 | 3.2 s | 14.6 s |
+| 4 | 10.6 | 41.7 | 6.4 s | 25.3 s |
+| 8 | 6.4 | 39.7 | 12.5 s | 46.5 s |
+| 16 | 3.6 | 41.5 | 24.9 s | 80.1 s |
+| 23 | 2.6 | 39.9 | 35.7 s | 119.9 s |
+| 32 | 1.8 | 40.6 | 49.7 s | 163.8 s |
+
+No request failed at any level. Prompts are read one after another, so a short question waits while a long prompt is being read.
+
+**Stress test:** 16 users for 216 s, mixing conversations, sums, pictures, tool calls, 8,000-word prompts and clients that disconnect.
+80 answers, none wrong, no errors. The first token took 12-39 s (medians by kind of request), 55 s at most. GPUs reached 77 °C.
+
+## Long conversations
+
+One conversation of eight questions on each text:
+
+| Text | Tokens | Right | First answer | Follow-ups, first token |
+|---|---:|---:|---:|---:|
+| Source code, 90 files | 397,974 | 7 of 8 | 760 s (523 tok/s) | 0.9-3.3 s |
+| Reference books | 420,102 | 7 of 8 | 813 s (517 tok/s) | 0.9-3.3 s |
+
+At that length it still writes 25-31 tok/s.
+- **Code:** the missed question was a planted bug. The model found the line and the cause, but its fix was incomplete, also with only 59,000 tokens.
+- **Books:** the missed question contradicted itself, because the test changed only one of two related figures. The model pointed that out.
+  With both changed, and that book alone (93,000 tokens), it answered correctly.
+
+## Pictures
+
+| Test | Right |
+|---|---:|
+| Questions about one picture | 6 of 6 |
+| Finding one picture among 5, 10 or 20 | 82 of 82 |
+| Recognising two identical pictures | 8 of 8 |
+| Mixed conversations with several pictures, four sets | 82 of 88 |
+
+Of the six misses in the mixed set, four were wrong expectations in the test, which was then corrected. The other two were the model's: one
+wrong lookup among 20 pictures, and one identical pair called different.
+
+## API and tools
+
+17 of 18 checks pass: streaming, tool calls, cancelled requests and invalid input among them. The one that fails: when a tool argument
+contains the literal text `</tool_call>`, another word comes back in its place.
+
+## Not measured yet
+
+A standard quality benchmark against vLLM with the same weights. The numerical comparison with the original model is in
+[HOW-IT-WORKS.md](HOW-IT-WORKS.md#checks-against-the-original).

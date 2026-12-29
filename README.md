@@ -18,7 +18,7 @@ Measured on the same four Sparks as our [vLLM recipe](https://github.com/devquas
 |---|---:|---:|
 | One user, with drafts | 24-27 tok/s for stories, 30-36 for explanations and code, 39-50 when copying text | 21.5 tok/s |
 | One user, without drafts | 21 tok/s | 12.3 tok/s |
-| Reading a prompt of about 4,000 tokens | 660-690 tok/s | about 330 tok/s |
+| Reading a prompt of about 4,000 tokens | about 660 tok/s | about 330 tok/s |
 | Reading a prompt of about 505,000 tokens | 525 tok/s (16 min) | not possible (262,144 at most) |
 | Longest conversation | 524,288 tokens | 262,144 tokens |
 | Start | about 25 s | about 6 min |
@@ -35,6 +35,8 @@ Several users at once, short prompts, 200 tokens each. The vLLM figures come fro
 | 32 | 1.8 | 52.4 | 62.2 |
 
 With about 30 users or more, vLLM produces more in total.
+
+All measurements, by task, number of users, conversation length and pictures: [docs/RESULTS.md](docs/RESULTS.md).
 
 ## What it does
 - Chat with reasoning, tool calls and streaming at `/v1/chat/completions`.
