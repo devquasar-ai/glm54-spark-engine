@@ -13,7 +13,7 @@ if [ -z "${ARCH:-}" ]; then ARCH=121; [ "$(uname -m)" = x86_64 ] && ARCH=120; fi
 L=$(mktemp -d); trap 'rm -rf "$L"' EXIT; BAD=0
 say() { if [ "$1" = 0 ]; then echo "PASS  $2"; else echo "FAIL  $2"; tail -n 25 "$3"; BAD=1; fi; }
 
-T=(evict_test lookup_test image_test disk_test glw_rank_test)
+T=(evict_test pool_test lookup_test image_test disk_test glw_rank_test)
 [ $GPU = 1 ] && T+=(shard_tests test_experts attn_tests nvfp4_tests)
 ( cmake -S engine -B "$B" -DGPU_ARCH="$ARCH" && nice cmake --build "$B" -j 12 --target "${T[@]}" ) > "$L/build" 2>&1 &
 b=$!

@@ -15,8 +15,8 @@
 // sent twice gives the same tokens. A fork (a new session with a base) copies the base's first q positions.
 //
 // The pool's pages are rank 0's to hand out, the same on every rank by command: a session gets a contiguous run
-// (its needs plus `grow` positions); one that outgrows it extends in place, or moves (kOpCopy) to a free run, after
-// compacting the pool if the free pages are scattered, after evicting the least recently used idle sessions (to
+// (its needs plus `grow` positions); one that outgrows it extends in place, or moves (kOpCopy) to a free run, or the pool's
+// sessions are moved apart so that it can extend (gather; it may grow to the whole pool), after evicting the least recently used idle sessions (to
 // the disk tier when there is one: kCmdSpill, else dropped). A session in flight is never evicted.
 //
 // Scheduling: a request's prompt is prefilled at once, pausing the requests that
@@ -56,6 +56,7 @@
 
 #include "common/check.h"
 #include "server/evict.h"
+#include "server/pool.h"
 #include "server/image.h"
 #include "server/keepfile.h"
 #include "server/lookup.h"
@@ -516,31 +517,27 @@ class Server {
     }
   }
 
-  // The pool's sessions moved down in page order, so that the free pages are one run at the end.
-  void compact() {
-    std::vector<std::pair<int, uint64_t>> v;
-    for (auto& [id, s] : sess_)
-      if (s.page >= 0) v.emplace_back(s.page, id);
-    std::sort(v.begin(), v.end());
+  // The pool's sessions moved so that its free pages are one run: behind session `grow`, or at the end (grow = 0).
+  void gather(uint64_t grow) {
+    std::vector<Run> runs;
+    for (const auto& [id, s] : sess_)
+      if (s.page >= 0) runs.push_back({id, s.page, s.npages});
     std::vector<Op> o;
-    int target = 0, moved = 0;
     size_t positions = 0;
-    for (const auto& [page, id] : v) {
-      Session& s = sess_.at(id);
-      if (page != target) {
-        o.push_back({kOpCopy, target, page, (int)s.hist.size()});
-        o.push_back({kOpReset, target, 0, 0});
-        s.page = target;
-        ++moved, positions += s.hist.size();
-      }
-      target += s.npages;
+    const std::vector<Move> moves = gather_moves(runs, (int)own_.size(), grow);
+    for (const Move& m : moves) {
+      Session& s = sess_.at(m.id);
+      o.push_back({kOpCopy, m.to, m.from, (int)s.hist.size()});
+      o.push_back({kOpReset, m.to, 0, 0});
+      s.page = m.to;
+      positions += s.hist.size();
     }
     std::fill(own_.begin(), own_.end(), 0);
-    for (const auto& [page, id] : v) mark(id, sess_.at(id).page, sess_.at(id).npages);
+    for (const Run& r : runs) mark(r.id, sess_.at(r.id).page, r.npages);
     const double t0 = now_s();
     ops(o);
     m_.drain();
-    std::printf("serve: pool compacted: %d sessions moved (%zu positions) in %.1f ms\n", moved, positions,
+    std::printf("serve: pool compacted: %zu sessions moved (%zu positions) in %.1f ms\n", moves.size(), positions,
                 1e3 * (now_s() - t0));
   }
 
@@ -644,8 +641,10 @@ class Server {
         }
         return true;
       }
-      if (free_pages() >= need) {  // scattered: compact, then extend or find a run again
-        compact();
+      // Enough pages, its own included, but not in one run: gather them, then extend in place or find a run again. Its own
+      // count because extending needs no second copy: without them a session past half the pool could not grow.
+      if (free_pages() + (s.page >= 0 ? s.npages : 0) >= need) {
+        gather(s.page >= 0 ? id : 0);
         continue;
       }
       uint64_t victim = 0, used = UINT64_MAX;

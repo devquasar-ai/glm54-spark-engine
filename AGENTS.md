@@ -33,10 +33,11 @@ Unix socket to rank 0. `serve.cpp` makes room (`place`), sends the new part as P
 3. **A row's result does not depend on the other rows of its step.** Otherwise answers would depend on who else is using the server.
 4. **Files of another form are refused, not misread.** Changing the weight file, the SSD index, the kept-session index or the socket protocol needs a new
    version or magic, on both sides (`glw.h` and `glw.py`; `protocol.h` and `protocol.rs`).
-5. **`place` can move or drop sessions.** Do not hold a reference or a page number over it, and pin what must stay.
+5. **`place` can move or drop sessions**, others than the one it places too. Do not hold a reference or a page number over it, and pin what must stay.
 6. **Memory is shared by CPU and GPU** and nearly full: the pool takes what is left. New buffers must exist before `size_pool`, or fit the margins.
 7. The SSDs have limited endurance: no writes that are not needed.
-8. The server never fetches an address a client names.
+8. The server never fetches an address a client names. This is only the inference engine: a harness in front of it (a coding agent, a
+   chat program) may fetch whatever its user wants and send the content, for example a picture as base64 data.
 
 ## Build and test
 
