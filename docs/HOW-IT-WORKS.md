@@ -35,6 +35,9 @@ The cache in memory is shared by all conversations and is sized at the start fro
 583,680 tokens, 5.88 GiB on each Spark. One conversation of full length fits, with about 59,000 tokens left for others. When the cache is
 full, idle conversations move to SSD and come back when they continue.
 
+A conversation lies in one unbroken run of pages. When it needs more and there is no free page behind it, the conversations around it are moved
+aside in memory (some 20 ms) and it grows where it is, so one conversation may fill the whole cache (`engine/server/pool.h`).
+
 A request that shares all but the last 1,024 tokens or fewer of an idle conversation continues it in place, instead of copying it. Agents send such series, for example a
 permission check before each command; copies of them would fill the cache and then be written to SSD for nothing.
 

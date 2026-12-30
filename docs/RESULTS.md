@@ -2,6 +2,21 @@
 
 PP is prompt processing, Gen is token generation.
 
+## Version 0.5.0
+
+What is new since 0.4.0, and how it was checked (2026-12-29):
+
+- **A conversation can grow to the whole cache.** Before, one larger than about half of it could be refused on its next turn and then be read again from the
+  start. Checked on random pools (`engine/server/tests/pool_test.cpp`), on the Sparks with a small cache, and in use: a turn of a conversation of 303,369
+  tokens took 303,183 from the cache, first token after 1.2 s.
+- **Control words are ordinary text.** Files and messages that contain `</tool_call>`, `<think>` or `<|user|>` are read and written unchanged
+  ([how](HOW-IT-WORKS.md#control-words-in-text)).
+- **`GET /metrics`** for a monitor ([SETUP.md](SETUP.md)), and [`AGENTS.md`](../AGENTS.md) for people and agents who change the code.
+
+The 27 basic and cache checks of the standard test pass, and 36 of 36 answers compared with the version before are word for word the same. Speed:
+after the server code was split into smaller functions, PP and Gen were within 0.6 % of 0.4.0, both versions started in turn. The later changes do not
+touch the model's computation; they were not measured in turn again.
+
 ## Version 0.4.0: the standard test
 
 [`bench/`](../bench/README.md), standard level, 2026-12-29, low reasoning effort. All 52 checks pass.
