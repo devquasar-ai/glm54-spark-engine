@@ -83,6 +83,12 @@ Checks: the encoder against transformers' and against a 64-bit run; pictures wit
 order form, a column of digits, two pictures in order); a table in the middle of a 10,000-token prompt; a 3,000 x 2,400 picture; the same answer after a
 conversation with a picture went to SSD and back. Text answers are the same, letter for letter, as before images were added.
 
+## Control words in text
+The chat template separates messages with control tokens such as `<|user|>` and `</tool_call>`. Someone who works on a parser or a chat template writes the same words as
+ordinary text. The original pipeline reads them as control tokens wherever they stand, which cuts answers short and lets a file's content pass for a new message.
+Here only the template and the model can set a control token. In people's text, files and tool results the words are read as letters, and letters in an answer
+never end a tool call (`frontend/src/plain.rs`). Nothing to configure. `/nothink` keeps its meaning.
+
 ## Checks against the original
 The next token was compared with a PyTorch reference (32-bit, computed from the same checkpoint) on 2,304 positions of a well-known text:
 

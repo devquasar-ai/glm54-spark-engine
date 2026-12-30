@@ -18,6 +18,7 @@
 //! </arg_value>…</tool_call>` blocks into OpenAI tool calls, with each value a string unless the
 //! tool's JSON schema gives the parameter another type (vLLM's `coerce_to_schema_type`).
 
+use crate::plain::unmark;
 use crate::pyjson::{dumps as to_json, float_repr, py_str, truthy};
 use serde_json::{Map, Value};
 
@@ -753,8 +754,8 @@ pub fn parse_args(raw: &str) -> Vec<(String, String)> {
         }
         match found {
             Some((b, vs, ve)) => {
-                let key = py_strip(&raw[ks..b]).to_string();
-                let val = raw[vs..ve].to_string();
+                let key = unmark(py_strip(&raw[ks..b])).into_owned();
+                let val = unmark(&raw[vs..ve]).into_owned();
                 match out.iter_mut().find(|(k, _)| *k == key) {
                     Some(slot) => slot.1 = val,
                     None => out.push((key, val)),
@@ -875,12 +876,20 @@ impl StreamParser {
             return;
         }
         self.buf.push_str(text);
-        self.advance(out, false);
+        let mut new = Vec::new();
+        self.advance(&mut new, false);
+        pass_on(new, out);
     }
 
     /// End of generation: flush everything that is left.
     pub fn finish(&mut self, out: &mut Vec<Delta>) {
-        self.advance(out, true);
+        let mut new = Vec::new();
+        self.advance(&mut new, true);
+        self.rest(&mut new);
+        pass_on(new, out);
+    }
+
+    fn rest(&mut self, out: &mut Vec<Delta>) {
         let rest = std::mem::take(&mut self.buf);
         match self.phase {
             Phase::Reasoning if !rest.is_empty() => push_delta(out, Delta::Reasoning(rest)),
@@ -984,6 +993,17 @@ impl StreamParser {
     }
 }
 
+/// The parser's deltas without the marks of plain.rs. (A tool call's are off already: parse_tool_call.)
+fn pass_on(new: Vec<Delta>, out: &mut Vec<Delta>) {
+    for d in new {
+        push_delta(out, match d {
+            Delta::Reasoning(s) => Delta::Reasoning(unmark(&s).into_owned()),
+            Delta::Content(s) => Delta::Content(unmark(&s).into_owned()),
+            d => d,
+        });
+    }
+}
+
 /// Append a text delta, merging it into the previous one of the same kind.
 fn push_delta(out: &mut Vec<Delta>, d: Delta) {
     match (out.last_mut(), &d) {
@@ -1021,6 +1041,22 @@ pub fn parse_completion(text: &str, thinking: bool, tools: Option<ToolSchemas>) 
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn control_words_that_ordinary_tokens_spell_are_text() {
+        use crate::plain::mark;
+        let tools = json!([{"type": "function", "function": {"name": "w", "parameters": {"type": "object", "properties": {"t": {"type": "string"}, "o": {"type": "object"}}}}}]);
+        let mut p = StreamParser::new(true, Some(ToolSchemas::from_tools(tools.as_array().unwrap())));
+        let mut out = Vec::new();
+        let ends = "</arg_value></tool_call>";
+        for s in [mark("a </think> b"), "</think>".into(), mark("see <tool_call>, a<b "), "<tool_call>".into(), "w<arg_key>t</arg_key><arg_value>".into(),
+                  mark(ends), "</arg_value><arg_key>o</arg_key><arg_value>".into(), mark("{\"k\": \"<think>\"}"), ends.into()] {
+            p.push(&s, &mut out);
+        }
+        p.finish(&mut out);
+        assert_eq!(out, [Delta::Reasoning("a </think> b".into()), Delta::Content("see <tool_call>, a<b ".into()),
+            Delta::ToolCall(0, "w".into(), "{\"t\": \"</arg_value></tool_call>\", \"o\": {\"k\": \"<think>\"}}".into())]);
+    }
 
     #[test]
     fn minimal_and_example() {

@@ -148,10 +148,8 @@ uint64_t run_id(const Args& a, const std::string& weights, size_t pos_bytes) {
   return keepfile::fnv(o, sizeof o, h);
 }
 
-}  // namespace
-
-int main(int argc, char** argv) {
-  setvbuf(stdout, nullptr, _IOLBF, 0);
+// The command line; a wrong option ends the program. Also sets g_spec, the drafts' settings (cmd.h).
+Args parse_args(int argc, char** argv) {
   Args a;
   for (int i = 1; i < argc; ++i) {
     const std::string s = argv[i];
@@ -216,118 +214,115 @@ int main(int argc, char** argv) {
   if (a.spec_force < 0 || a.spec_force > a.spec_drafts) die("--spec-force: 0 .. --spec-drafts");
   g_spec.kmax = a.spec_drafts, g_spec.cost.c1 = a.spec_c1, g_spec.cost.drow = a.spec_drow, g_spec.force = a.spec_force;
   g_spec.oracle = a.spec_oracle && a.spec;
-  const double t0 = now_s();
-  CUDA_CHECK(cudaSetDevice(0));
-  CUDA_CHECK(cudaFree(nullptr));
-  comm::Options co;
-  co.fleet = a.fleet;
-  co.rank = a.rank;
-  co.cap = 4 << 20;
-  co.bootstrap_timeout_s = 300;
-  comm::Ring ring(co);
-  const int rk = ring.rank();
-  a.rank = rk;
-  const comm::Fleet& fl = comm::fleet(a.fleet);
-  if (a.disk_dir.empty()) a.disk_dir = comm::fleet_path(fl.rank[rk].spill, rk);
-  a.disk_dir = expand(a.disk_dir);
+  return a;
+}
 
-  // 1. the model: a pool of one page for now (resized below), the weights, the prefill buffers
-  model::Options mo;
-  mo.max_ctx = a.max_ctx, mo.page = a.page, mo.slots = 1, mo.prefill_rows = a.chunk, mo.attn_splits = a.splits;
-  mo.drafts = a.spec_drafts;
-  mo.index_scratch = (size_t)a.index_scratch_mib << 20;
-  model::Model m(rk, mo);
-  std::unique_ptr<glw::WeightFile> wf;
-  model::SynthOptions so;
-  so.seed = a.seed, so.expert_pools = a.pools;
-  std::string wpath = "synthetic";
-  double file_gib = 0;  // the rank file's weights with its reserved experts at their reserved size
+struct Weights {
+  std::unique_ptr<glw::WeightFile> file;  // holds the GPU memory the model reads: lives as long as the model
+  std::string path = "synthetic";
+  double gib = 0;  // the rank file's weights with its reserved experts at their reserved size
+};
+
+// 1. The weights, from the rank's file or synthetic, and the prefill buffers.
+Weights load_weights(const Args& a, comm::Ring& ring, model::Model& m) {
+  const int rk = ring.rank();
+  const comm::Fleet& fl = comm::fleet(a.fleet);
+  Weights w;
   if (a.synthetic) {
+    model::SynthOptions so;
+    so.seed = a.seed, so.expert_pools = a.pools;
     m.bind_synthetic(so, ring);
   } else {
     char path[1024];
     if (a.weights == "fleet") std::snprintf(path, sizeof path, "%s", comm::fleet_path(fl.rank[rk].weights, rk).c_str());
     else std::snprintf(path, sizeof path, expand(a.weights).c_str(), rk);
-    wpath = path;
-    drop_cache(wpath, rk);  // the file's page cache (a copy leaves it; the loader reads with O_DIRECT)
-    wf = std::make_unique<glw::WeightFile>(wpath, rk, model::kRanks);
-    for (const glw::DeviceTensor& t : wf->tensors()) file_gib += (t.reserved() ? t.reserve_bytes : t.bytes) / kGiB;
-    wf->load();
-    m.bind(*wf, ring);
+    w.path = path;
+    drop_cache(w.path, rk);  // the file's page cache (a copy leaves it; the loader reads with O_DIRECT)
+    w.file = std::make_unique<glw::WeightFile>(w.path, rk, model::kRanks);
+    for (const glw::DeviceTensor& t : w.file->tensors()) w.gib += (t.reserved() ? t.reserve_bytes : t.bytes) / kGiB;
+    w.file->load();
+    m.bind(*w.file, ring);
   }
   m.prefill_init();
   CUDA_CHECK(cudaDeviceSynchronize());
+  return w;
+}
 
-  // the memory guard (the fleet's memory rule): every rank's MemAvailable after the weights and the prefill buffers;
-  // all stop when one has less than --min-free-gib and one page left (the pool could not be had without going under)
+// The memory guard: every rank's MemAvailable after the weights and the prefill buffers;
+// all stop when one has less than --min-free-gib and one page left (the pool could not be had without going under)
+void memory_guard(const Args& a, comm::Ring& ring, const model::Model& m) {
+  const int rk = ring.rank();
   const size_t pos_bytes0 = m.cache_pos_bytes();
-  {
-    size_t df = 0, dt = 0;
-    CUDA_CHECK(cudaMemGetInfo(&df, &dt));
-    const double mine[2] = {df / kGiB, meminfo("MemAvailable") / kGiB};
-    double all[4][2];
-    ring.allgather_host(mine, all, sizeof mine);
-    const double need = a.min_free_gib + (double)pos_bytes0 * a.page / kGiB;
-    bool ok = true;
-    const double need_dev = a.device_margin_gib + (double)pos_bytes0 * a.page / kGiB;  // CUDA: free pages only
-    for (const auto& r : all) ok = ok && r[1] >= need && r[0] >= need_dev;
-    if (rk == 0)
-      std::printf("memory after the weights and the prefill buffers (chunk %d, index scratch %d MiB), free device / "
-                  "MemAvailable, ranks 0-3: %.2f / %.2f, %.2f / %.2f, %.2f / %.2f, %.2f / %.2f GiB; the guard: %.2f / "
-                  "%.2f GiB (--device-margin-gib %.1f, --min-free-gib %.1f, each and a page)\n",
-                  a.chunk, a.index_scratch_mib, all[0][0], all[0][1], all[1][0], all[1][1], all[2][0], all[2][1],
-                  all[3][0], all[3][1], need_dev, need, a.device_margin_gib, a.min_free_gib);
-    if (!ok)
-      die("rank %d: the memory guard: a rank has less than %.2f GiB available or %.2f GiB free device memory after "
-          "the weights (free device / MemAvailable, ranks 0-3: %.2f / %.2f, %.2f / %.2f, %.2f / %.2f, %.2f / %.2f GiB)",
-          rk, need, need_dev, all[0][0], all[0][1], all[1][0], all[1][1], all[2][0], all[2][1], all[3][0], all[3][1]);
-  }
+  size_t df = 0, dt = 0;
+  CUDA_CHECK(cudaMemGetInfo(&df, &dt));
+  const double mine[2] = {df / kGiB, meminfo("MemAvailable") / kGiB};
+  double all[4][2];
+  ring.allgather_host(mine, all, sizeof mine);
+  const double need = a.min_free_gib + (double)pos_bytes0 * a.page / kGiB;
+  bool ok = true;
+  const double need_dev = a.device_margin_gib + (double)pos_bytes0 * a.page / kGiB;  // CUDA: free pages only
+  for (const auto& r : all) ok = ok && r[1] >= need && r[0] >= need_dev;
+  if (rk == 0)
+    std::printf("memory after the weights and the prefill buffers (chunk %d, index scratch %d MiB), free device / "
+                "MemAvailable, ranks 0-3: %.2f / %.2f, %.2f / %.2f, %.2f / %.2f, %.2f / %.2f GiB; the guard: %.2f / "
+                "%.2f GiB (--device-margin-gib %.1f, --min-free-gib %.1f, each and a page)\n",
+                a.chunk, a.index_scratch_mib, all[0][0], all[0][1], all[1][0], all[1][1], all[2][0], all[2][1],
+                all[3][0], all[3][1], need_dev, need, a.device_margin_gib, a.min_free_gib);
+  if (!ok)
+    die("rank %d: the memory guard: a rank has less than %.2f GiB available or %.2f GiB free device memory after "
+        "the weights (free device / MemAvailable, ranks 0-3: %.2f / %.2f, %.2f / %.2f, %.2f / %.2f, %.2f / %.2f GiB)",
+        rk, need, need_dev, all[0][0], all[0][1], all[1][0], all[1][1], all[2][0], all[2][1], all[3][0], all[3][1]);
+}
 
-  // 2. the disk tier first (its staging is pinned host memory), with the kept sessions of a planned stop
-  const size_t pos_bytes = m.cache_pos_bytes(), page_bytes = pos_bytes * (size_t)a.page;
-  const std::string base = a.disk_dir + "/rank" + std::to_string(rk) + (a.disk_tag.empty() ? "" : "." + a.disk_tag);
-  const uint64_t id = run_id(a, wpath, pos_bytes);
+// 2. The SSD tier, all ranks the same size: opened over the files of the last planned stop when every rank still has them (*kept_gen is
+// then that stop's number, else 0), otherwise empty. Null: no tier. `base`: the rank's files without their endings; `id`: run_id().
+std::unique_ptr<Disk> open_disk(const Args& a, comm::Ring& ring, const std::string& base, uint64_t id, size_t page_bytes, uint64_t* kept_gen) {
+  const int rk = ring.rank();
   std::unique_ptr<Disk> disk;
-  uint64_t kept_gen = 0;
-  if (a.disk_gib > 0) {
-    std::error_code ec;
-    std::filesystem::create_directories(a.disk_dir, ec);
-    chmod(a.disk_dir.c_str(), 0700);
-    struct statvfs v{};
-    uint64_t fr = statvfs(a.disk_dir.c_str(), &v) == 0 ? (uint64_t)v.f_bavail * v.f_frsize : 0;
-    struct stat st{};
-    if (stat((base + ".spill").c_str(), &st) == 0) fr += (uint64_t)st.st_size;  // its own file counts as free
-    const uint64_t margin = (uint64_t)(a.disk_margin_gib * kGiB);
-    std::string why;
-    int kpages = 0;
-    const uint64_t gen = a.keep_gib > 0 ? Disk::kept_check(base, id, page_bytes, a.keep_days * 86400, &kpages, &why) : 0;
-    if (!why.empty()) std::printf("rank %d: kept sessions: none reused (%s)\n", rk, why.c_str());
-    const double cap_gib = rk == 0 ? std::min(a.disk_gib, a.disk_rank0_gib) : a.disk_gib;  // rank 0's data disk
-    const uint64_t mine[3] = {std::min<uint64_t>((uint64_t)(cap_gib * kGiB), fr > margin ? fr - margin : 0) / page_bytes,
-                              gen, (uint64_t)kpages};
-    uint64_t all[4][3];
-    ring.allgather_host(mine, all, sizeof mine);
-    uint64_t pages = mine[0];
-    bool reuse = gen != 0;
-    for (const auto& x : all) pages = std::min(pages, x[0]), reuse = reuse && x[1] == gen && x[2] == (uint64_t)kpages;
-    reuse = reuse && kpages > 0 && pages > 0;  // of another size: cut or grown, sessions past the new end are dropped
-    if (pages > 0) {
-      disk = std::make_unique<Disk>(base, (int)pages, page_bytes, reuse ? kpages : 0, id);
-      kept_gen = reuse ? gen : 0;
-    } else {
-      unlink((base + ".index").c_str());
-      unlink((base + ".spill").c_str());
-    }
-    if (rk == 0)
-      std::printf("disk tier: %llu pages, %.1f GiB a rank in %s (offers, ranks 0-3: %llu %llu %llu %llu pages; rank 0 at "
-                  "most --disk-rank0-gib %.1f, every rank its free space less %.1f GiB); kept sessions: %s\n",
-                  (unsigned long long)pages, pages * (double)page_bytes / kGiB, base.c_str(), (unsigned long long)all[0][0],
-                  (unsigned long long)all[1][0], (unsigned long long)all[2][0], (unsigned long long)all[3][0],
-                  a.disk_rank0_gib, a.disk_margin_gib,
-                  reuse ? "the files of the last planned stop are reused" : "none, a clean start");
+  *kept_gen = 0;
+  if (a.disk_gib <= 0) return disk;
+  std::error_code ec;
+  std::filesystem::create_directories(a.disk_dir, ec);
+  chmod(a.disk_dir.c_str(), 0700);
+  struct statvfs v{};
+  uint64_t fr = statvfs(a.disk_dir.c_str(), &v) == 0 ? (uint64_t)v.f_bavail * v.f_frsize : 0;
+  struct stat st{};
+  if (stat((base + ".spill").c_str(), &st) == 0) fr += (uint64_t)st.st_size;  // its own file counts as free
+  const uint64_t margin = (uint64_t)(a.disk_margin_gib * kGiB);
+  std::string why;
+  int kpages = 0;
+  const uint64_t gen = a.keep_gib > 0 ? Disk::kept_check(base, id, page_bytes, a.keep_days * 86400, &kpages, &why) : 0;
+  if (!why.empty()) std::printf("rank %d: kept sessions: none reused (%s)\n", rk, why.c_str());
+  const double cap_gib = rk == 0 ? std::min(a.disk_gib, a.disk_rank0_gib) : a.disk_gib;  // rank 0's data disk
+  const uint64_t mine[3] = {std::min<uint64_t>((uint64_t)(cap_gib * kGiB), fr > margin ? fr - margin : 0) / page_bytes,
+                            gen, (uint64_t)kpages};
+  uint64_t all[4][3];
+  ring.allgather_host(mine, all, sizeof mine);
+  uint64_t pages = mine[0];
+  bool reuse = gen != 0;
+  for (const auto& x : all) pages = std::min(pages, x[0]), reuse = reuse && x[1] == gen && x[2] == (uint64_t)kpages;
+  reuse = reuse && kpages > 0 && pages > 0;  // of another size: cut or grown, sessions past the new end are dropped
+  if (pages > 0) {
+    disk = std::make_unique<Disk>(base, (int)pages, page_bytes, reuse ? kpages : 0, id);
+    *kept_gen = reuse ? gen : 0;
+  } else {
+    unlink((base + ".index").c_str());
+    unlink((base + ".spill").c_str());
   }
+  if (rk == 0)
+    std::printf("disk tier: %llu pages, %.1f GiB a rank in %s (offers, ranks 0-3: %llu %llu %llu %llu pages; rank 0 at "
+                "most --disk-rank0-gib %.1f, every rank its free space less %.1f GiB); kept sessions: %s\n",
+                (unsigned long long)pages, pages * (double)page_bytes / kGiB, base.c_str(), (unsigned long long)all[0][0],
+                (unsigned long long)all[1][0], (unsigned long long)all[2][0], (unsigned long long)all[3][0],
+                a.disk_rank0_gib, a.disk_margin_gib,
+                reuse ? "the files of the last planned stop are reused" : "none, a clean start");
+  return disk;
+}
 
-  // 3. the cache pool: every rank's offer, the smallest taken
+// 3. The cache pool: every rank says how much memory it can give, the smallest offer is taken by all.
+void size_pool(const Args& a, comm::Ring& ring, model::Model& m, const Weights& w) {
+  const int rk = ring.rank();
+  const size_t pos_bytes = m.cache_pos_bytes(), page_bytes = pos_bytes * (size_t)a.page;
   size_t dfree = 0, dtotal = 0;
   const size_t margin = (size_t)(std::max(rk == 0 ? a.margin_gib : a.worker_margin_gib, a.min_free_gib) * kGiB);
   const size_t dmargin = (size_t)(a.device_margin_gib * kGiB);
@@ -359,7 +354,7 @@ int main(int argc, char** argv) {
   const size_t avail = meminfo("MemAvailable"), total = meminfo("MemTotal");
   const size_t offer = std::min(dfree > dmargin ? dfree - dmargin : 0, avail > margin + dmargin ? avail - margin - dmargin : 0);
   const double wgib = m.weight_bytes() / kGiB;
-  const double mine[8] = {(double)offer, dfree / kGiB, avail / kGiB, wgib, file_gib, (double)m.file_expert_layers(),
+  const double mine[8] = {(double)offer, dfree / kGiB, avail / kGiB, wgib, w.gib, (double)m.file_expert_layers(),
                           dfree0, reclaimed};
   double all[4][8];
   ring.allgather_host(mine, all, sizeof mine);
@@ -391,7 +386,7 @@ int main(int argc, char** argv) {
                 a.device_margin_gib, a.margin_gib, a.worker_margin_gib, a.device_margin_gib);
     std::printf("weights: %s, %.2f GiB a rank bound (%d MoE layers' experts from the file); the file at its reserved "
                 "size: %.2f GiB; MemTotal %.2f GiB\n",
-                wpath.c_str(), wgib, m.file_expert_layers(), file_gib, total / kGiB);
+                w.path.c_str(), wgib, m.file_expert_layers(), w.gib, total / kGiB);
     for (const auto& r : all)
       if (r[5] != all[0][5])  // a rank file filled and another not: the layer's experts differ by rank
         std::printf("weights: WARNING: the ranks' files differ in MoE layers with their experts from the file (ranks 0-3: "
@@ -403,13 +398,51 @@ int main(int argc, char** argv) {
                                            std::to_string(a.spec_c1) + " + " + std::to_string(a.spec_drow) + " ms a row").c_str()
                                         : "off (--no-spec)");
   }
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  setvbuf(stdout, nullptr, _IOLBF, 0);
+  Args a = parse_args(argc, argv);
+  const double t0 = now_s();
+  CUDA_CHECK(cudaSetDevice(0));
+  CUDA_CHECK(cudaFree(nullptr));
+  comm::Options co;
+  co.fleet = a.fleet;
+  co.rank = a.rank;
+  co.cap = 4 << 20;
+  co.bootstrap_timeout_s = 300;
+  comm::Ring ring(co);
+  const int rk = ring.rank();
+  a.rank = rk;
+  const comm::Fleet& fl = comm::fleet(a.fleet);
+  if (a.disk_dir.empty()) a.disk_dir = comm::fleet_path(fl.rank[rk].spill, rk);
+  a.disk_dir = expand(a.disk_dir);
+
+  // the model with a pool of one page for now: size_pool sets its real size once the weights are in
+  model::Options mo;
+  mo.max_ctx = a.max_ctx, mo.page = a.page, mo.slots = 1, mo.prefill_rows = a.chunk, mo.attn_splits = a.splits;
+  mo.drafts = a.spec_drafts;
+  mo.index_scratch = (size_t)a.index_scratch_mib << 20;
+  model::Model m(rk, mo);
+  const Weights w = load_weights(a, ring, m);
+  memory_guard(a, ring, m);
+
+  // the SSD tier before the pool: its staging page is pinned host memory, which the pool must leave
+  const size_t pos_bytes = m.cache_pos_bytes(), page_bytes = pos_bytes * (size_t)a.page;
+  const std::string base = a.disk_dir + "/rank" + std::to_string(rk) + (a.disk_tag.empty() ? "" : "." + a.disk_tag);
+  const uint64_t id = run_id(a, w.path, pos_bytes);
+  uint64_t kept_gen = 0;
+  const std::unique_ptr<Disk> disk = open_disk(a, ring, base, id, page_bytes, &kept_gen);
+  size_pool(a, ring, m, w);
   ring.barrier();
   pin_self(15);
   std::printf("rank %d: ready after %.1f s\n", rk, now_s() - t0);
 
   Watchdog wd(a.step_timeout, ring);
   if (rk != 0) {
-    follow(m, ring, wd, disk.get(), id);
+    follow(m, ring, wd, disk.get());
     std::printf("rank %d: done\n", rk);
     return 0;
   }

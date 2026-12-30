@@ -9,10 +9,12 @@ use crate::encoding::{render, Delta, RenderOptions, StreamParser, ToolSchemas, S
 use crate::engine::{EngineClient, Event as EngineEvent};
 use crate::gate::{Gate, Pass, Refused, RETRY_AFTER_S};
 use crate::guard::{LoopGuard, StopMatcher, LINE_WINDOW_TOKENS};
+use crate::plain;
 use crate::protocol::{DoneReason, Submit, FLAG_IMAGES, FLAG_KEEP, FLAG_SEED};
 use crate::pyjson::truthy;
 use crate::session::SessionTable;
 use crate::tokenizer::{StreamDecoder, Tokenizer};
+use crate::vision::Image;
 use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
@@ -365,7 +367,8 @@ fn convert_messages(msgs: &[Value]) -> Result<Vec<Value>, String> {
     Ok(out)
 }
 
-pub fn prepare(cfg: &ServerConfig, req: &Value) -> Result<Prepared, String> {
+/// `images`: the ones whose markers vision.rs has put into the request.
+pub fn prepare(cfg: &ServerConfig, req: &Value, images: &[Image]) -> Result<Prepared, String> {
     let r = req.as_object().ok_or("the request body must be a JSON object")?;
     let msgs = r.get("messages").and_then(Value::as_array).ok_or("messages must be a list")?;
     if msgs.is_empty() {
@@ -410,12 +413,15 @@ pub fn prepare(cfg: &ServerConfig, req: &Value) -> Result<Prepared, String> {
     };
     let clear = json!(cfg.clear_thinking);
     let clear_thinking = ctk.and_then(|c| c.get("clear_thinking")).unwrap_or(&clear);
+    let tools_text = plain::guard_value(&tools_v, &[]);
     let o = RenderOptions {
-        tools: if tools.is_empty() { None } else { Some(&tools_v) },
+        tools: if tools.is_empty() { None } else { Some(&tools_text) },
         reasoning_effort: Some(&effort),
         clear_thinking: Some(clear_thinking),
         add_generation_prompt: true,
     };
+    // what people wrote is text, also where it spells a control word (plain.rs)
+    let messages: Vec<Value> = messages.iter().map(|m| plain::guard_message(m, images)).collect();
     let prompt = render(&messages, &o).map_err(|e| format!("cannot render messages: {e}"))?;
 
     // sampling and limits
@@ -561,6 +567,9 @@ impl Gen {
                         }
                         let mut text = String::new();
                         self.dec.push(&self.app.tok, id, &mut text);
+                        if !self.app.tok.is_added(id) {
+                            text = plain::mark(&text);
+                        }
                         let (pass, hit) = self.stopper.push(&text);
                         self.parser.push(&pass, out);
                         if hit {
@@ -738,7 +747,7 @@ async fn start(app: &Arc<App>, p: &Prepared, pass: Pass) -> Result<Gen, ApiError
         prompt_ids: plan.ids,
         rx,
         stop_ids,
-        stopper: StopMatcher::new(p.stops.clone()),
+        stopper: StopMatcher::new(p.stops.iter().flat_map(|s| [plain::mark(s), s.clone()]).collect()),
         parser: StreamParser::new(p.thinking, p.tools.clone()),
         dec: StreamDecoder::default(),
         ids: Vec::new(),
@@ -768,7 +777,7 @@ async fn chat(State(app): State<Arc<App>>, headers: HeaderMap, body: Bytes) -> R
         },
         None => (Vec::new(), None),
     };
-    let p = match prepare(&app.cfg, &req) {
+    let p = match prepare(&app.cfg, &req, &images) {
         Ok(p) => Prepared { images, held, ..p },
         Err(e) => return bad_request(e),
     };
@@ -978,7 +987,7 @@ mod tests {
                 "reasoning_effort": "medium", "max_tokens": 100000, "stop": "x"}"#,
         )
         .unwrap();
-        let p = prepare(&cfg(), &req).unwrap();
+        let p = prepare(&cfg(), &req, &[]).unwrap();
         assert!(p.prompt.starts_with("[gMASK]<sop><|system|>Reasoning Effort: High<|system|>\n# Tools"), "{}", p.prompt);
         assert!(p.prompt.contains("<tools>\n{\"name\": \"f\", \"parameters\": {\"type\": \"object\"}}\n</tools>"));
         assert!(p.prompt.ends_with("<|system|>be brief<|user|>hi<|assistant|><think>R</think><tool_call>f<arg_key>a</arg_key><arg_value>1</arg_value></tool_call><|observation|><tool_response>ok</tool_response><|assistant|><think>"));
@@ -986,20 +995,20 @@ mod tests {
         assert_eq!(p.stops, vec!["x".to_string()]);
         let mut req2 = req.clone();
         req2["chat_template_kwargs"] = json!({"reasoning_effort": "medium"});
-        assert!(prepare(&cfg(), &req2).unwrap().prompt.starts_with("[gMASK]<sop><|system|>Reasoning Effort: Max<|system|>"));
+        assert!(prepare(&cfg(), &req2, &[]).unwrap().prompt.starts_with("[gMASK]<sop><|system|>Reasoning Effort: Max<|system|>"));
         let mut order = req.clone();
         order["tools"][0]["function"] = serde_json::from_str(r#"{"parameters": {"type": "object"}, "description": "d", "name": "f"}"#).unwrap();
-        assert!(prepare(&cfg(), &order).unwrap().prompt.contains("<tools>\n{\"name\": \"f\", \"description\": \"d\", \"parameters\": {\"type\": \"object\"}}\n</tools>"));
+        assert!(prepare(&cfg(), &order, &[]).unwrap().prompt.contains("<tools>\n{\"name\": \"f\", \"description\": \"d\", \"parameters\": {\"type\": \"object\"}}\n</tools>"));
         let mut bad = req.clone();
         bad["messages"][2]["tool_calls"][0]["function"]["arguments"] = json!("[1]");
-        assert!(prepare(&cfg(), &bad).is_err());
+        assert!(prepare(&cfg(), &bad, &[]).is_err());
     }
 
     #[test]
     fn short_answers_effort() {
         let c = ServerConfig { short_effort: Some(("low".into(), 8192)), ..cfg() };
         let effort = |r: Value| {
-            let p = prepare(&c, &r).unwrap().prompt;
+            let p = prepare(&c, &r, &[]).unwrap().prompt;
             p["[gMASK]<sop><|system|>Reasoning Effort: ".len()..].split('<').next().unwrap().to_string()
         };
         let m = json!([{"role": "user", "content": "hi"}]);
@@ -1024,10 +1033,10 @@ mod tests {
             }
             json!({"messages": m, "tools": [{"type": "function", "function": {"name": "f", "parameters": {"type": "object"}}}]})
         };
-        let p = prepare(&cfg(), &req(Some(Value::Null))).unwrap().prompt;
+        let p = prepare(&cfg(), &req(Some(Value::Null)), &[]).unwrap().prompt;
         assert!(p.ends_with("<|user|>hi<|assistant|><think>R</think><tool_call>f</tool_call><|observation|><tool_response></tool_response><|assistant|><think>"), "{p}");
-        assert_eq!(p, prepare(&cfg(), &req(None)).unwrap().prompt);
-        assert_eq!(p, prepare(&cfg(), &req(Some(json!("")))).unwrap().prompt);
+        assert_eq!(p, prepare(&cfg(), &req(None), &[]).unwrap().prompt);
+        assert_eq!(p, prepare(&cfg(), &req(Some(json!(""))), &[]).unwrap().prompt);
         // so does the template itself
         let msgs = vec![json!({"role": "user", "content": null})];
         let o = RenderOptions::default();
@@ -1046,6 +1055,6 @@ mod tests {
         }
         // a part nobody knows is still an error
         let req = json!({"messages": [{"role": "user", "content": [{"type": "hologram"}]}]});
-        assert!(prepare(&cfg(), &req).is_err());
+        assert!(prepare(&cfg(), &req, &[]).is_err());
     }
 }

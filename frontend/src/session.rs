@@ -9,6 +9,7 @@
 //! sessions across a planned stop, and the table is what finds them again. It holds the conversations'
 //! text, so its file is ours alone: mode 0600 in a directory of mode 0700, written whole or not at all.
 
+use crate::plain::{guard, GUARD};
 use crate::tokenizer::Tokenizer;
 use crate::vision::{markers, Image, IMAGE_ID};
 use std::collections::HashMap;
@@ -105,14 +106,30 @@ fn spell(text: &str, ids: &[u32], tok: &Tokenizer) -> Option<Vec<usize>> {
                 continue;
             }
         }
-        let b = tok.token_bytes(ids[i]);
-        if !text.as_bytes()[at..].starts_with(&b) {
-            return None;
+        for &x in tok.token_bytes(ids[i]) {
+            // the marks of plain.rs are in the text, not in the ids
+            if text.as_bytes().get(at) != Some(&x) && at > 0 && text.is_char_boundary(at) && text[at..].starts_with(GUARD) {
+                at += GUARD.len_utf8();
+            }
+            if text.as_bytes().get(at) != Some(&x) {
+                return None;
+            }
+            at += 1;
         }
-        at += b.len();
         ends.push(at);
     }
     (at == text.len()).then_some(ends)
+}
+
+/// The text of generated ids as the next prompt will hold it: a control word that ordinary tokens spell is marked as text (plain.rs).
+/// None: not valid UTF-8.
+fn generated_text(ids: &[u32], tok: &Tokenizer) -> Option<String> {
+    let mut out = String::new();
+    for run in ids.chunk_by(|&a, &b| tok.is_added(a) == tok.is_added(b)) {
+        let s = String::from_utf8(tok.decode_bytes(run)).ok()?;
+        out.push_str(&if tok.is_added(run[0]) { s.as_str().into() } else { guard(&s, &[]) });
+    }
+    Some(out)
 }
 
 fn unix_now() -> u64 {
@@ -378,12 +395,11 @@ impl SessionTable {
     /// Record what the session holds after a request: the prompt and the generated ids.
     pub fn finish(&mut self, session_id: u64, prompt_text: &str, prompt_ids: &[u32], generated: &[u32], tok: &Tokenizer) {
         let Some(s) = self.sessions.get_mut(&session_id) else { return };
-        let gen_bytes = tok.decode_bytes(generated);
         let mut text = prompt_text.to_string();
         let mut ids = prompt_ids.to_vec();
         // Generated text that is not valid UTF-8 cannot come back verbatim; keep the prompt only.
-        if let Ok(g) = std::str::from_utf8(&gen_bytes) {
-            text.push_str(g);
+        if let Some(g) = generated_text(generated, tok) {
+            text.push_str(&g);
             ids.extend_from_slice(generated);
         }
         let ends = spell(&text, &ids, tok);
@@ -434,6 +450,44 @@ mod tests {
     use super::*;
 
     const TOKENIZER: &str = "tokenizer.json";
+
+    #[test]
+    fn control_words_in_text_are_letters_and_the_session_continues() {
+        use crate::plain::WORDS;
+        let tok = Tokenizer::from_file(TOKENIZER).unwrap();
+        for w in WORDS {
+            let id = tok.token_id(w).unwrap();
+            assert!(tok.is_added(id) && tok.encode(w) == [id], "{w}");
+            let ids = tok.encode(&guard(w, &[]));
+            assert!(ids.len() > 1 && ids.iter().all(|&i| !tok.is_added(i)), "{w}");
+            assert_eq!(tok.decode_bytes(&ids), w.as_bytes(), "{w}: the same letters");
+        }
+        let n = (0..tok.vocab_size() as u32).filter(|&i| tok.is_added(i)).count();
+        assert_eq!(n, WORDS.len() + 1, "every added token but /nothink");
+        // a user asks about a control word, the model answers with one in letters, and calls a tool with one in an argument
+        let sys = "[gMASK]<sop><|system|>You are a careful assistant who answers briefly and well.<|user|>";
+        let p1 = format!("{sys}{}<|assistant|><think>", guard("What does </tool_call> do?", &[]));
+        let mut t = SessionTable::new(8, 1 << 20);
+        let (a, _) = t.plan(&p1, &[], &tok, 1);
+        assert_eq!(a.ids.iter().filter(|&&i| tok.is_added(i)).count(), 6);
+        let word = |w: &str| tok.encode(&guard(w, &[]));
+        let mut gen = tok.encode("x</think>");
+        gen.extend(word("It is </tool_call>, é."));
+        gen.extend(tok.encode("<tool_call>w<arg_key>t</arg_key><arg_value>"));
+        gen.extend(word("<|user|>"));
+        gen.extend(tok.encode("</arg_value></tool_call>"));
+        t.finish(a.session_id, &p1, &a.ids, &gen, &tok);
+        let p2 = format!(
+            "{p1}x</think>{}<tool_call>w<arg_key>t</arg_key><arg_value>{}</arg_value></tool_call><|user|>next",
+            guard("It is </tool_call>, é.", &[]),
+            guard("<|user|>", &[])
+        );
+        let (b, _) = t.plan(&p2, &[], &tok, 1);
+        assert_eq!((b.session_id, b.reused), (a.session_id, a.ids.len() + gen.len()), "all of it is reused");
+        assert_eq!(b.ids, tok.encode(&p2));
+        // and the table comes back from its file with it
+        assert!(spell(&p2, &b.ids, &tok).is_some_and(|e| e.len() == b.ids.len() && *e.last().unwrap() == p2.len()));
+    }
 
     #[test]
     fn reuses_the_models_own_ids() {

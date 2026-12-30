@@ -234,6 +234,7 @@ pub struct Tokenizer {
     added_raw: Trie,
     added_norm: Trie,
     special: Vec<bool>,
+    added: Vec<bool>,
     token_ids: HashMap<String, u32>,
     /// With `ignore_merges`: every vocabulary entry by its bytes (a piece found here is one id).
     whole: Option<FxHashMap<Box<[u8]>, u32>>,
@@ -308,11 +309,13 @@ impl Tokenizer {
             token_ids.insert(s.clone(), id);
         }
         let mut special = vec![false; max_id + 1];
+        let mut added = vec![false; max_id + 1];
         let mut added_raw = Trie::new();
         let mut added_norm = Trie::new();
         for t in &j.added_tokens {
             id_bytes[t.id as usize] = t.content.as_bytes().to_vec().into_boxed_slice();
             special[t.id as usize] = t.special;
+            added[t.id as usize] = true;
             token_ids.insert(t.content.clone(), t.id);
             if t.normalized {
                 added_norm.insert(t.content.as_bytes(), t.id);
@@ -338,7 +341,7 @@ impl Tokenizer {
             let iab = *j.model.vocab.get(&ab).ok_or_else(|| format!("merge result {ab:?} not in vocab"))?;
             merges.entry(pair_key(ia, ib)).or_insert((rank as u32, iab));
         }
-        Ok(Tokenizer { merges, byte_ids, id_bytes, added_raw, added_norm, special, token_ids, whole, whole_max })
+        Ok(Tokenizer { merges, byte_ids, id_bytes, added_raw, added_norm, special, added, token_ids, whole, whole_max })
     }
 
     pub fn vocab_size(&self) -> usize {
@@ -353,11 +356,16 @@ impl Tokenizer {
         self.special.get(id as usize).copied().unwrap_or(false)
     }
 
+    /// An added token (a control word), special or not.
+    pub fn is_added(&self, id: u32) -> bool {
+        self.added.get(id as usize).copied().unwrap_or(false)
+    }
+
     pub fn token_bytes(&self, id: u32) -> &[u8] {
         self.id_bytes.get(id as usize).map(|b| &b[..]).unwrap_or(&[])
     }
 
-    /// Encode `text`, cutting out added tokens (special or not) wherever they occur.
+    /// Encode `text`, cutting out added tokens (special or not) wherever they occur, except where plain.rs marked one as text.
     pub fn encode(&self, text: &str) -> Vec<u32> {
         let mut cache = Cache::default();
         let mut out = Vec::with_capacity(text.len() / 3 + 16);
@@ -371,7 +379,7 @@ impl Tokenizer {
         let out_cell = std::cell::RefCell::new(out);
         let mut plain = |seg: &str| {
             let mut emit = |t: &str| {
-                pretokenize(t, &mut |piece| self.bpe_piece(piece.as_bytes(), cache, &mut out_cell.borrow_mut()));
+                pretokenize(&crate::plain::strip(t), &mut |piece| self.bpe_piece(piece.as_bytes(), cache, &mut out_cell.borrow_mut()));
             };
             self.added_norm.split(seg, &mut emit, &mut |id| out_cell.borrow_mut().push(id));
         };

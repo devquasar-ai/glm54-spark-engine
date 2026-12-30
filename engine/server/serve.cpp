@@ -870,14 +870,49 @@ class Server {
 
   static constexpr uint32_t kPaused = ~0u, kTurn = ~0u - 1, kGrow = ~0u - 2;  // a run's ends that are not the request's
 
-  // One pass of the scheduler, in four parts: choose the requests, tell the other ranks, decode, book the results.
+  // One pass of the scheduler: next_run, entries, send_run, the decode loop, book.
   // A run: the requests at the front of the turns, up to o_.slots of them, decode together, a row of each per step
   // (batch_loop). Each runs to its end, or until a new request pauses them all (prefill first), or, while more
   // requests decode than slots, for a turn of o_.slice tokens, or until its session's pages are full (it is given
   // more before its next run). Then they wait again: the paused ones first, in their order, the others last.
   void run() {
+    std::vector<Flight> fl = next_run();
+    if (fl.empty()) return;
+    const bool turns = o_.slice > 0 && !rot_.empty();
+    const int n = (int)fl.size();
+    std::vector<BatchEntry> e = entries(fl, turns);
+    const bool spec = g_spec.kmax > 0;
+    const double t_dec = now_s();
+    send_run(fl, e, spec);
+    uint32_t ctl = 0;
+    std::vector<std::vector<int32_t>> samples(n);
+    std::vector<char> cancel(n, 0);
+    const OnBatch cb = [&](int k, const model::SampleOut& o, int row) {
+      Flight& f = fl[k];
+      samples[k].push_back(o.row[row].token);
+      if (cancel[k]) return;
+      if (Io::cancelled(f.rq)) {  // its bit: it ends after the step that reads it
+        cancel[k] = 1;
+        m_.set_ctl(ctl |= 1u << k);
+        return;
+      }
+      const int32_t t = o.row[row].token;
+      tokens(f.rq, o, row);
+      f.out.push_back(t);
+      const bool ends = stop_id(f, t) || (int)f.out.size() >= (int)f.rq.h.max_new_tokens;
+      // a new request pauses the run; one waiting for pages does when this one ends
+      if (!(ctl & kCtlPause) && (io_.submit_waiting() || (ends && !wait_.empty()))) m_.set_ctl(ctl |= kCtlPause);
+    };
+    std::vector<double> st;
+    const std::vector<BatchEnd> end =
+        spec ? spec_loop(m_, e, wd_, cb, g_spec, &st, &texts_) : batch_loop(m_, e, wd_, cb, &st);
+    if (ctl) m_.set_ctl(0);
+    book(fl, e, end, samples, cancel, st, now_s() - t_dec, spec);
+  }
+
+  // The requests that decode next, taken off the front of the turns, each with pages for its next tokens. One without room ends here.
+  std::vector<Flight> next_run() {
     std::vector<Flight> fl;
-    std::set<uint64_t> in_run;
     while ((int)fl.size() < o_.slots && !rot_.empty()) {
       Flight f = std::move(rot_.front());
       rot_.pop_front();
@@ -899,8 +934,11 @@ class Server {
       }
       fl.push_back(std::move(f));
     }
-    if (fl.empty()) return;
-    const bool turns = o_.slice > 0 && !rot_.empty();
+    return fl;
+  }
+
+  // What every rank needs to know of each request of a run. turns: others wait, so each gets o_.slice tokens at most.
+  std::vector<BatchEntry> entries(const std::vector<Flight>& fl, bool turns) {
     const int n = (int)fl.size();
     std::vector<BatchEntry> e(n);
     for (int k = 0; k < n; ++k) {
@@ -928,12 +966,16 @@ class Server {
         }
       }
     }
-    const bool spec = g_spec.kmax > 0;
+    return e;
+  }
+
+  // Tells ranks 1-3 to decode this run (follow() in cmd.cpp receives in the same order).
+  void send_run(const std::vector<Flight>& fl, std::vector<BatchEntry>& e, bool spec) {
+    const int n = (int)fl.size();
     Cmd c{};
     c.op = kCmdBatch;
     c.flags = spec ? kBatchSpec : 0;
     c.n = n;
-    const double t_dec = now_s();
     issue(c);
     std::vector<int32_t> tail;
     if (spec && g_spec.lookup)
@@ -948,30 +990,13 @@ class Server {
       }
     bcast_payload(ring_, e.data(), e.size() * sizeof(BatchEntry), 0);
     if (spec) look_payload(ring_, texts_, e, std::move(tail), 0);
-    uint32_t ctl = 0;
-    std::vector<std::vector<int32_t>> samples(n);
-    std::vector<char> cancel(n, 0);
-    const OnBatch cb = [&](int k, const model::SampleOut& o, int row) {
-      Flight& f = fl[k];
-      samples[k].push_back(o.row[row].token);
-      if (cancel[k]) return;
-      if (Io::cancelled(f.rq)) {  // its bit: it ends after the step that reads it
-        cancel[k] = 1;
-        m_.set_ctl(ctl |= 1u << k);
-        return;
-      }
-      const int32_t t = o.row[row].token;
-      tokens(f.rq, o, row);
-      f.out.push_back(t);
-      const bool ends = stop_id(f, t) || (int)f.out.size() >= (int)f.rq.h.max_new_tokens;
-      // a new request pauses the run; one waiting for pages does when this one ends
-      if (!(ctl & kCtlPause) && (io_.submit_waiting() || (ends && !wait_.empty()))) m_.set_ctl(ctl |= kCtlPause);
-    };
-    std::vector<double> st;
-    const std::vector<BatchEnd> end =
-        spec ? spec_loop(m_, e, wd_, cb, g_spec, &st, &texts_) : batch_loop(m_, e, wd_, cb, &st);
-    if (ctl) m_.set_ctl(0);
-    const double dt = now_s() - t_dec;
+  }
+
+  // After a run of dt seconds (st: when each step ended): the sessions' histories and the requests' counts, why each request stopped, and where
+  // it goes: paused ones back to the front of the turns, those whose turn is over to the back, the rest are finished.
+  void book(std::vector<Flight>& fl, const std::vector<BatchEntry>& e, const std::vector<BatchEnd>& end, const std::vector<std::vector<int32_t>>& samples,
+            const std::vector<char>& cancel, const std::vector<double>& st, double dt, bool spec) {
+    const int n = (int)fl.size();
     std::vector<uint32_t> why(n);
     for (int k = 0; k < n; ++k) {
       Flight& f = fl[k];

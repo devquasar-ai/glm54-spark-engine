@@ -96,6 +96,7 @@ tools/install.sh                 # build, and copy to the four Sparks
 ```
 
 [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) explains how the engine was built and checked.
+To change the code, start with [AGENTS.md](AGENTS.md).
 
 ## Test it
 - `tools/test.sh`: every test that needs no Spark; `--gpu` adds the kernels' tests on an RTX PRO 6000.

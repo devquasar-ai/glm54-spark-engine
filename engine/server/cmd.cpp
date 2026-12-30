@@ -196,10 +196,38 @@ void look_payload(comm::Ring& ring, LookupStore& texts, const std::vector<BatchE
   for (const BatchEntry& x : e) texts.sync(x.look_id, x.look_keep, tail.data() + n, x.look_n), n += x.look_n;
 }
 
+// How many drafts of a session the next step checks, and which: the MTP layer's (D, how sure it was of each in `lead`), as many as the gate
+// chooses; or the ones that followed the same words earlier in the text (lookup.h), when they agree with the MTP's first and promise more
+// tokens a millisecond. Then D is replaced and *looked set. Every rank must choose the same: only values all ranks share go in.
+static int pick_drafts(const SpecConf& sc, model::SpecGate& gate, const float* lead, const Lookup* text, std::vector<int32_t>& D, bool* looked) {
+  const model::SpecCost& cost = sc.cost;
+  int kj = sc.force > 0 ? std::min(sc.force, (int)D.size()) : gate.choose(cost, (int)D.size(), lead);
+  if (sc.force <= 0) gate.chose((int)D.size(), kj);
+  // looked-up drafts instead, when they begin as the MTP's and promise more tokens a ms
+  if (text) {
+    int32_t c[model::kMaxDrafts];
+    int len = 0;
+    const int nc = text->find(c, model::kMaxDrafts, &len);
+    if (nc >= 2 && (D.empty() || D[0] == c[0])) {
+      const float p1 = D.empty() ? gate.look : std::max(0.95f, gate.q[0][model::lead_bin(lead[0])]), p = len >= 16 ? std::max(gate.look, 0.9f) : gate.look;
+      float cum = 1.f, mv = 1.f, v = 1.f, best = 0.f;
+      for (int r = 0; r < kj; ++r) cum *= gate.q[r > 0][model::lead_bin(lead[r])], mv += cum;
+      mv /= cost.c1 + (float)kj * cost.drow, cum = 1.f;
+      int kl = 0;
+      for (int r = 1; r <= nc; ++r) {
+        cum *= r == 1 ? p1 : p, v += cum;
+        const float w = v / (cost.c1 + cost.drow + (float)(r - 1) * sc.look_row);
+        if (w > best) best = w, kl = r;
+      }
+      if (kl >= 2 && best > mv) *looked = true, kj = kl, D.assign(c, c + kl);
+    }
+  }
+  return kj;
+}
+
 std::vector<BatchEnd> spec_loop(model::Model& m, const std::vector<BatchEntry>& e, Watchdog& wd, const OnBatch& on,
                                 const SpecConf& sc, std::vector<double>* step_t, LookupStore* texts) {
   const int kmax = sc.kmax;
-  const model::SpecCost& cost = sc.cost;
   const int n = (int)e.size();
   if (kmax < 1 || kmax > m.options().drafts) die("spec_loop: kmax %d, the model drafts %d", kmax, m.options().drafts);
   std::vector<BatchEnd> end(n);
@@ -240,30 +268,9 @@ std::vector<BatchEnd> spec_loop(model::Model& m, const std::vector<BatchEntry>& 
           D[k].push_back(t);
         }
       }
-      int kj = sc.force > 0 ? std::min(sc.force, (int)D[k].size()) : end[k].gate.choose(cost, (int)D[k].size(), L[k].data());
-      if (sc.force <= 0) end[k].gate.chose((int)D[k].size(), kj);
-      // up to max_new - sampled: the last row then feeds the request's last token when the drafts before it hold
-      // looked-up drafts instead, when they begin as the MTP's and promise more tokens a ms
       bool lk = false;
-      if (text[k]) {
-        int32_t c[model::kMaxDrafts];
-        int len = 0;
-        const int nc = text[k]->find(c, model::kMaxDrafts, &len);
-        if (nc >= 2 && (D[k].empty() || D[k][0] == c[0])) {
-          const model::SpecGate& g = end[k].gate;
-          const float p1 = D[k].empty() ? g.look : std::max(0.95f, g.q[0][model::lead_bin(L[k][0])]), p = len >= 16 ? std::max(g.look, 0.9f) : g.look;
-          float cum = 1.f, mv = 1.f, v = 1.f, best = 0.f;
-          for (int r = 0; r < kj; ++r) cum *= g.q[r > 0][model::lead_bin(L[k][r])], mv += cum;
-          mv /= cost.c1 + (float)kj * cost.drow, cum = 1.f;
-          int kl = 0;
-          for (int r = 1; r <= nc; ++r) {
-            cum *= r == 1 ? p1 : p, v += cum;
-            const float w = v / (cost.c1 + cost.drow + (float)(r - 1) * sc.look_row);
-            if (w > best) best = w, kl = r;
-          }
-          if (kl >= 2 && best > mv) lk = true, kj = kl, D[k].assign(c, c + kl);
-        }
-      }
+      int kj = pick_drafts(sc, end[k].gate, L[k].data(), text[k], D[k], &lk);
+      // up to max_new - sampled: the last row then feeds the request's last token when the drafts before it hold
       kj = std::min({kj, e[k].limit - 1 - pos[k], e[k].max_new - end[k].sampled, model::kMaxRows - b.R - 1 - left});
       kj = std::max(kj, 0);
       first[ns] = b.R, kk[ns] = kj, ent[ns] = k, looked[ns] = lk;
@@ -346,8 +353,7 @@ std::vector<BatchEnd> spec_loop(model::Model& m, const std::vector<BatchEntry>& 
   return end;
 }
 
-void follow(model::Model& m, comm::Ring& ring, Watchdog& wd, Disk* disk, uint64_t run_id) {
-  (void)run_id;
+void follow(model::Model& m, comm::Ring& ring, Watchdog& wd, Disk* disk) {
   const int rank = ring.rank();
   LookupStore texts;
   for (;;) {

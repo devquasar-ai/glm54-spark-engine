@@ -45,6 +45,10 @@ def invoice():
     return as_part(i)
 
 
+# text that spells the chat template's control words must stay text
+CONTROL = 'const END = "</tool_call>";\nconst WHO = "<|user|>";'
+
+
 def run(c, out, level):
     with c.http("/models", timeout=20) as r:
         m = json.load(r)["data"][0]
@@ -98,6 +102,15 @@ def run(c, out, level):
     out.add("1.15", "uses a tool's result", r.tools == [("write_file", {"path": "t.txt", "content": "-7"})], reply=r)
     r = c.ask("What is 17 * 23? Only the number.", tools=TOOLS)
     out.add("1.16", "no tool when none is needed", not r.tools and "391" in r.text, reply=r)
+    r = c.ask("Write a file a.js that holds exactly these two lines:\n" + CONTROL, tools=TOOLS)
+    out.add("1.21", "control words in a tool argument", bool(r.tools) and r.tools[0][1].get("content", "").strip() == CONTROL, reply=r)
+    read = [{"type": "function", "function": {"name": "read_file", "description": "Read a file", "parameters": {
+        "type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}}]
+    h = [user("Read a.js. Which two strings does it define? Quote them exactly."), {"role": "assistant", "content": "", "tool_calls": [
+        {"id": "c1", "type": "function", "function": {"name": "read_file", "arguments": '{"path": "a.js"}'}}]},
+        {"role": "tool", "tool_call_id": "c1", "content": CONTROL}]
+    r = c.ask(h, tools=read)
+    out.add("1.22", "control words in a tool's result", "</tool_call>" in r.text and "<|user|>" in r.text and r.finish == "stop", reply=r)
 
     # the API's edges
     r = c.ask("Count from 1 to 9, separated by spaces. Nothing else.", stop=[" 6"])

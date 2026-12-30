@@ -144,7 +144,7 @@ std::vector<BatchEnd> spec_loop(model::Model& m, const std::vector<BatchEntry>& 
 void look_payload(comm::Ring& ring, LookupStore& texts, const std::vector<BatchEntry>& e, std::vector<int32_t> tail, int rank);
 
 // Ranks 1-3: run rank 0's commands until kCmdStop.
-void follow(model::Model& m, comm::Ring& ring, Watchdog& wd, Disk* disk, uint64_t run_id);
+void follow(model::Model& m, comm::Ring& ring, Watchdog& wd, Disk* disk);
 
 // The speculative decoding the server runs (main.cpp; every rank the same): kmax drafts a session at most (0: off,
 // --no-spec), the gate's cost model.

@@ -21,16 +21,17 @@ These are parts of the published question sets, for comparing versions of this e
 | PP, prompt of 1K / 4K / 16K / 63K tokens | 540 / 660 / 620 / 597 tok/s |
 | Gen, story behind 63K tokens | 26 tok/s |
 
-**Drafts:** Gen in tok/s with at most this many drafts a step (6 is the default). The text is the same in every column.
+**Drafts:** Gen in tok/s with at most this many drafts a step (6 is the default). The text is the same in every column. The machines' own speed moves by 3-4 %
+over hours, so smaller differences between separate runs mean nothing.
 
 | | none | 1 | 2 | 3 | 6 | 12 |
 |---|---:|---:|---:|---:|---:|---:|
-| Story | 20.9 | 27.1 | 27.4 | 26.2 | 26.2 | 26.1 |
-| Explanation | 21.0 | 29.7 | 32.6 | 31.5 | 31.4 | 31.4 |
-| Facts | 21.1 | 31.2 | 35.6 | 35.0 | 35.5 | 35.5 |
-| New code | 20.8 | 29.5 | 32.8 | 32.2 | 32.5 | 32.5 |
-| Editing code | 20.7 | 51.2 | 49.2 | 48.4 | 46.5 | 46.2 |
-| Copying text | 20.7 | 50.4 | 50.1 | 48.5 | 50.0 | 49.5 |
+| Story | 20.9 | 26.1 | 26.2 | 26.2 | 26.2 | 26.1 |
+| Explanation | 21.0 | 28.6 | 31.3 | 31.5 | 31.4 | 31.4 |
+| Facts | 21.1 | 29.9 | 34.3 | 35.0 | 35.5 | 35.5 |
+| New code | 20.8 | 28.4 | 31.5 | 32.2 | 32.5 | 32.5 |
+| Editing code | 20.7 | 49.0 | 47.0 | 48.4 | 46.5 | 46.2 |
+| Copying text | 20.7 | 48.2 | 48.0 | 48.5 | 50.0 | 49.5 |
 
 **Stop and start:** conversations, also with a picture, are back with the same text. Stop 3 s, start 19 s.
 
@@ -118,8 +119,8 @@ wrong lookup among 20 pictures, and one identical pair called different.
 
 ## API and tools
 
-17 of 18 checks pass: streaming, tool calls, cancelled requests and invalid input among them. The one that fails: when a tool argument
-contains the literal text `</tool_call>`, another word comes back in its place.
+17 of 18 checks pass: streaming, tool calls, cancelled requests and invalid input among them. The one that failed, `</tool_call>` as
+text in a tool argument, passes since control words in text are read as letters.
 
 ## Not measured yet
 
