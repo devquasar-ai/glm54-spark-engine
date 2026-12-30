@@ -12,7 +12,7 @@ pass. **Session**, a conversation with its KV cache. **Page**, 1,024 positions o
 
 | | |
 |---|---|
-| `frontend/src/` (Rust) | HTTP API (`server.rs`), chat template and answer parser (`encoding.rs`), which session a prompt continues (`session.rs`), pictures (`vision.rs`) |
+| `frontend/src/` (Rust) | HTTP API (`server.rs`), chat template and answer parser (`encoding.rs`), which session a prompt continues (`session.rs`), pictures (`vision.rs`), counters for a monitor (`metrics.rs`) |
 | `engine/server/` | `main.cpp` options and startup; `serve.cpp` rank 0: sessions, cache pages, scheduler; `cmd.*` the commands to ranks 1-3 and the decode loops; `disk.*` SSD tier; `lookup.h` drafts from the text |
 | `engine/model/` | `model.h` start here; `model.cu` a decode step; `prefill.cu` PP; `mtp.cu` drafts; `sample.cu`; `spec.h` how many drafts to check; `bind.cu` weights |
 | `engine/attn/`, `engine/experts/` | the kernels. `shard_attn.*` is the attention over the split cache |

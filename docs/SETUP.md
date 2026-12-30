@@ -63,6 +63,9 @@ A smaller `DISK_GIB` cuts the file at the next start and drops the conversations
 conversation, so all four use the same amount; one with less free space (32 GiB are always left free) lowers it for all. One GiB on each Spark
 is room for about 99,000 tokens. `glm54.sh status` shows what is used on each Spark.
 
+**Monitoring:** `GET /metrics` gives counters in Prometheus' text form: requests running and waiting, tokens read, taken from the cache and generated, and
+times (first token, queue, prompt reading, answering). Like `/health` it needs no API key; it holds no conversation text.
+
 `reasoning_effort` is `low`, `high` or `max` (the model's default); a request that names none and allows at most 8,192 tokens gets `low`. Logs: `serve.log`, `front.log` in `~/glm54-run`.
 
 ### Images

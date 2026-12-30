@@ -1,4 +1,4 @@
-//! OpenAI-compatible HTTP server: /v1/models, /v1/chat/completions (streaming and not), /health.
+//! OpenAI-compatible HTTP server: /v1/models, /v1/chat/completions (streaming and not), /health, /metrics (metrics.rs).
 //!
 //! Requests are rendered with the checkpoint's chat template (encoding.rs: the tools as the template's
 //! `tools`, the reasoning effort and `clear_thinking` from chat_template_kwargs or OpenAI's
@@ -9,6 +9,7 @@ use crate::encoding::{render, Delta, RenderOptions, StreamParser, ToolSchemas, S
 use crate::engine::{EngineClient, Event as EngineEvent};
 use crate::gate::{Gate, Pass, Refused, RETRY_AFTER_S};
 use crate::guard::{LoopGuard, StopMatcher, LINE_WINDOW_TOKENS};
+use crate::metrics::Metrics;
 use crate::plain;
 use crate::protocol::{DoneReason, Submit, FLAG_IMAGES, FLAG_KEEP, FLAG_SEED};
 use crate::pyjson::truthy;
@@ -66,6 +67,7 @@ pub struct App {
     /// None: images become a note (`MEDIA_NOTE`).
     pub vision: Option<Arc<crate::vision::Vision>>,
     sessions: Mutex<SessionTable>,
+    metrics: Metrics,
     think_end_id: Option<u32>,
     counter: AtomicU64,
 }
@@ -74,7 +76,7 @@ impl App {
     pub fn new(cfg: ServerConfig, tok: Arc<Tokenizer>, engine: EngineClient, vision: Option<Arc<crate::vision::Vision>>) -> Arc<App> {
         let think_end_id = tok.token_id("</think>");
         let gate = Gate::new(cfg.hold);
-        Arc::new(App { cfg, tok, engine, gate, vision, sessions: Mutex::new(SessionTable::new(256, 16 << 20)), think_end_id, counter: AtomicU64::new(0) })
+        Arc::new(App { cfg, tok, engine, gate, vision, sessions: Mutex::new(SessionTable::new(256, 16 << 20)), metrics: Metrics::default(), think_end_id, counter: AtomicU64::new(0) })
     }
 
     /// The session table an earlier run saved (session.rs `load`), for the next turns of its
@@ -116,6 +118,7 @@ impl App {
 pub fn router(app: Arc<App>) -> Router {
     Router::new()
         .route("/health", get(health))
+        .route("/metrics", get(metrics))
         .route("/v1/models", get(models))
         .route("/v1/chat/completions", post(chat).options(preflight))
         .layer(axum::extract::DefaultBodyLimit::max(MAX_BODY))
@@ -200,6 +203,12 @@ async fn health(State(app): State<Arc<App>>) -> Response {
     } else {
         (StatusCode::SERVICE_UNAVAILABLE, "engine not connected\n").into_response()
     }
+}
+
+async fn metrics(State(app): State<Arc<App>>) -> Response {
+    let sessions = app.sessions.lock().unwrap().len();
+    let body = app.metrics.render(app.engine.info().map(|i| i.max_context), sessions);
+    (StatusCode::OK, [("content-type", "text/plain; version=0.0.4")], body).into_response()
 }
 
 async fn models(State(app): State<Arc<App>>, headers: HeaderMap) -> Response {
@@ -541,7 +550,9 @@ impl Gen {
             };
             match ev {
                 EngineEvent::Tokens(t) => {
+                    let ttft = self.first_token.is_none().then(|| self.t0.elapsed().as_secs_f64());
                     self.first_token.get_or_insert_with(Instant::now);
+                    self.app.metrics.tokens(self.req_id, t.ids.len(), ttft);
                     if let Some(&bad) = t.ids.iter().find(|&&id| id >= SAMPLEABLE_VOCAB) {
                         // the engine must mask the head's padding rows: an id there is a fault
                         self.app.engine.cancel(self.req_id);
@@ -601,6 +612,7 @@ impl Gen {
                         self.app.engine.release(self.session_id);
                         return Some(Err(if d.error.is_empty() { "engine error".into() } else { d.error }));
                     }
+                    self.app.metrics.finished(self.req_id, self.prompt_ids.len(), d.cached_tokens as usize, d.queue_us as u64, d.prefill_us as u64, d.decode_us as u64);
                     if self.stopped.is_none() {
                         self.flush(out);
                     }
@@ -668,6 +680,7 @@ impl Gen {
 
 impl Drop for Gen {
     fn drop(&mut self) {
+        self.app.metrics.ended(self.req_id);
         if !self.done {
             // The client went away mid-request. A cancelled session keeps what it processed, of
             // which what we received is a prefix: still good for the conversation's next turn.
@@ -737,6 +750,7 @@ async fn start(app: &Arc<App>, p: &Prepared, pass: Pass) -> Result<Gen, ApiError
         }
     };
     // where it starts (counts only); rank 0's "serve: req N restart:" line says what the engine found
+    app.metrics.started(req_id, plan.ids.len());
     eprintln!("req {req_id} plan: {}", plan.describe(p.prompt.len()));
     Ok(Gen {
         app: app.clone(),
